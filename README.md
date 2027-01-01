@@ -1,60 +1,99 @@
 # MIA Factory
 
-**Multi agent Intelligence Architecture** · Una coda locale per coordinare progetti GitHub con [Agent Orchestrator](https://orchestrator.inc/).
+**Multi agent Intelligence Architecture** · Una coda GitHub, due Mac, una console.
 
-MIA controlla le issue autorizzate e assegna il lavoro a sessioni AO locali o remote. JEEG esegue i task che richiedono un ambiente di sviluppo più capiente. GitHub gestisce review, controlli, merge e rilasci. Il controller non offre comandi di deploy, push, tag o merge.
+[![Factory checks](https://github.com/egmdev2-coder/mia-factory/actions/workflows/checks.yml/badge.svg)](https://github.com/egmdev2-coder/mia-factory/actions/workflows/checks.yml)
+[![Python](https://img.shields.io/badge/Python-3.11%2B-215d93)](https://github.com/egmdev2-coder/mia-factory/blob/main/pyproject.toml)
+[![License](https://img.shields.io/badge/license-Apache%202.0-0a7763)](https://github.com/egmdev2-coder/mia-factory/blob/main/LICENSE)
 
-> **Stato 0.2.0 · pilota.** Avvio in sola osservazione. L'invio automatico è esplicito. Prima di abilitarlo collauda le due macchine con un repository di prova. Il progetto non contiene dati di clienti, elenchi di repository privati o credenziali.
+MIA seleziona le issue assegnate e pronte, controlla le dipendenze e avvia sessioni di [Agent Orchestrator](https://orchestrator.inc/) sul nodo previsto. Ogni sessione riceve ruolo, skill e istruzioni di verifica. Da terminale o browser puoi seguire la coda e sospendere i nuovi invii. GitHub gestisce PR, controlli, merge e rilasci.
 
-## Avvio rapido con uvx
+**0.3.0 · pilota.** Avvio in osservazione. Il setup non abilita connessioni remote, login, spese API o invio automatico. I client AI usano i rispettivi account e limiti.
 
-Prerequisiti per il setup completo su Mac Apple Silicon: Git, Homebrew e uv (include uvx). Se manca uv esegui `brew install uv`. Per una prova puoi eseguire il piano senza `--apply`. Non occorre clonare il repository.
+[Setup guidato](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/SETUP.md) · [Console e log](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/CONSOLE.md) · [Agenti e MCP](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/AGENTS.md) · [Operazioni](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/OPERATIONS.md) · [Pubblicazione](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/PUBLISH.md)
 
-```bash
-uvx --from git+https://github.com/egmdev2-coder/mia-factory.git mia setup mia
-```
+## 1. Avvia il setup
 
-Per l'installazione esegui **solo il comando del nodo interessato**.
+Per il setup completo servono macOS Apple Silicon, Git, [Homebrew](https://brew.sh/) e [uv](https://docs.astral.sh/uv/). Se manca uv, installalo con `brew install uv`. Per una prova isolata è disponibile anche la sola CLI. Non serve clonare il repository.
 
-**MIA · server**
-
-```bash
-uvx --from git+https://github.com/egmdev2-coder/mia-factory.git mia setup mia --apply
-```
-
-**JEEG · worker**
+**Da GitHub** · esegui su ogni Mac da un terminale interattivo.
 
 ```bash
-uvx --from git+https://github.com/egmdev2-coder/mia-factory.git mia setup jeeg --apply
+uvx --from git+https://github.com/egmdev2-coder/mia-factory.git mia setup
 ```
 
-Il piano mostra l'origine con SHA. Per replicare la stessa versione su entrambi i Mac usa nel comando l'URL completo di `@SHA` restituito dal piano. L'installazione persistente usa quel commit. Le versioni dei tool esterni possono cambiare. L'opzione `--cli-only --apply` installa solo la CLI e inizializza il profilo, utile per il collaudo senza agenti.
+**Da PyPI** · usa questa forma solo dopo aver verificato che la versione 0.3.0 sia pubblicata dal workflow di questo repository. Il nome da solo non certifica l'origine del pacchetto.
 
-Il pacchetto arriva da GitHub con `--from`. Non è stata pubblicata una versione su PyPI. Dopo il setup usa `mia doctor` e completa [login, abbinamento e registrazione dei progetti](docs/SETUP.md). Il setup non abilita tunnel né avvia worker. Per un clone esistente rimane disponibile `bash scripts/setup.sh mia --apply`.
+```bash
+uvx mia-factory@0.3.0 setup
+```
 
-## Componenti
+La console elenca gli strumenti presenti, chiede nodo, profilo e componenti e mostra il piano. Digita **INSTALLA** per confermare. Invio sulla conferma annulla. Con `:q` esci prima di scrivere. Per terminali senza colori usa `--no-color` prima del sottocomando.
 
-| Componente | Responsabilità |
+| Nodo | Scelta consigliata | Responsabilità |
+| --- | --- | --- |
+| MIA · Mac sempre acceso | `mia` · `data-platform` · `full` | Unico controller, coda SQLite, analisi, sviluppo leggero e dashboard |
+| JEEG · workstation | `jeeg` · `data-platform` · `full` | Browser, frontend, controlli end-to-end, lavoro dati più pesante |
+| Prova senza provider | `cli` | CLI persistente e configurazione in un profilo locale |
+
+**Per gli script** · con il nome del nodo il comando è non interattivo. Senza `--apply` stampa soltanto il piano. Usa lo stesso URL completo di `@SHA` restituito dal piano per replicare la revisione su più macchine.
+
+```bash
+SRC=git+https://github.com/egmdev2-coder/mia-factory.git
+uvx --from "$SRC" mia setup mia
+uvx --from "$SRC" mia setup jeeg --cli-only
+```
+
+Il setup completo installa con uv la CLI persistente e prepara le CLI mancanti di AO, GitHub, Claude Code, Codex e Antigravity. Per aggiornare in modo controllato conserva un backup e ripeti il setup con la nuova revisione. Un profilo esistente viene conservato.
+
+## 2. Collega i nodi
+
+Verifica i binari con `mia doctor`. Completa i login e l'abbinamento descritti nella [guida ai Mac e all'iPhone](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/SETUP.md). Registra lo stesso repository su entrambi i nodi. Usa un clone dedicato per nodo.
+
+```bash
+mia bind "$HOME/Work/factory/repo"
+```
+
+Solo sul controller MIA scegli i repository, il login assegnatario e i ruoli con la procedura guidata. Parti da un progetto di prova.
+
+```bash
+mia configure
+mia sync
+mia serve
+```
+
+Apri [la dashboard locale](http://127.0.0.1:8765). Per un invio servono un assegnatario abilitato, `mia:ready`, una sola label di ruolo come `mia:docs` e nessuna dipendenza GitHub aperta. Un nodo irraggiungibile lascia il lavoro in coda. Non abilitare l'intake parallelo di AO sugli stessi task.
+
+## 3. Controlla il lavoro
+
+| Operazione | Comando |
 | --- | --- |
-| MIA · Mac di controllo | SQLite, lettura GitHub, coda persistente, analisi e lavoro leggero. Un incarico contemporaneo iniziale. |
-| JEEG · Mac di esecuzione | Worktree AO, frontend, browser, test end-to-end, attività dati più pesanti. Un incarico contemporaneo iniziale. |
-| AO | Esecuzione degli agenti, sessioni, worktree e gestione del feedback su PR. |
-| GitHub | Issue, dipendenze, PR, check, protezioni e pipeline. |
-| Web | Stato per nodo, backlog, PR, esiti delle ultime 15 run per repository, pausa e ripresa degli invii. |
-| Telefono | Orchestrator Mobile per sessioni e richieste di autorizzazione. GitHub Mobile per PR e check. |
+| Ispeziona ruoli e skill | `mia catalog` |
+| Anteprima di un incarico | `mia dispatch owner/repo 42` |
+| Invia esplicitamente | `mia dispatch owner/repo 42 --apply` |
+| Segui gli eventi | `mia logs -f` |
+| Diagnostica con tempi e ID | `mia --trace sync` |
+| Rileggi una singola operazione | `mia logs --trace-id ID --json` |
+| Sospendi o riprendi nuovi invii | `mia pause` · `mia resume` |
+| Servizio in sola osservazione | `mia service monitor` |
 
-## Percorsi
+L'invio continuo richiede `mia serve --auto` o `mia service auto`. Un solo processo di controllo su MIA. Prima di attivarlo verifica permessi, credenziali, isolamento dei worker e [come recuperare un invio incerto](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/OPERATIONS.md).
 
-- [Preparazione dei Mac, AO e abbinamento iPhone](docs/SETUP.md)
-- [Ruoli, skill, modelli e MCP](docs/AGENTS.md)
-- [Coda, priorità, recupero, CI e sostituzione di un Mac](docs/OPERATIONS.md)
-- [Architettura, sicurezza e limiti](docs/ARCHITECTURE.md)
-- [Catalogo macchina](mia/catalog.json) · [Registro MCP](mia/mcp.json) · [Test](tests/test_mia.py)
+## 4. Sicurezza e distribuzione
 
-## Verifica locale
+- Conserva configurazione, note e log in `~/.config/mia-factory` oppure imposta `MIA_HOME` su una cartella privata fuori da Git. Non inserire mai token nei prompt.
+- Il controller non esegue deploy, tag o merge. Il retry della CI è limitato a workflow di test autorizzati e richiede conferma esplicita. Le regole dei provider e i permessi GitHub devono limitare anche i singoli agenti.
+- La pubblicazione del pacchetto MIA richiede una procedura separata su GitHub Actions. Un push o un merge ordinario non pubblica su PyPI. [Procedura di rilascio](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/PUBLISH.md).
+- [Architettura e limiti](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/ARCHITECTURE.md) · [Cronologia modifiche](https://github.com/egmdev2-coder/mia-factory/blob/main/CHANGELOG.md) · [Apache 2.0](https://github.com/egmdev2-coder/mia-factory/blob/main/LICENSE).
+
+## Contribuire
+
+Dal clone con Python 3.11+ e uv, esegui i controlli locali. Node abilita anche il test del renderer. I test usano dati sintetici e directory temporanee.
 
 ```bash
 bash scripts/check.sh
+bash scripts/test-index.sh
+bash scripts/test-uvx.sh
 ```
 
-La suite usa Python 3.11+ senza dipendenze runtime esterne, GitHub e AO simulati e un server HTTP locale su porta effimera. La CI verifica anche l'installazione del pacchetto. Nessun test necessita di token, account AI, connessioni cloud o spesa a consumo.
+La CI aggiunge il test da GitHub su macOS e Linux, il rendering in Chrome e la verifica di wheel e distribuzione sorgente. Il collaudo dei login, di AO e delle operazioni reali sui Mac resta separato.

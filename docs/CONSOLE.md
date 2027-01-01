@@ -1,0 +1,47 @@
+# Console e tracciamento
+
+## Setup interattivo
+
+Da un terminale esegui `uvx --from git+https://github.com/egmdev2-coder/mia-factory.git mia setup`. Per scegliere usa il numero oppure la parola evidenziata. Invio seleziona il valore tra parentesi quadre. Digita `:q` per uscire prima della conferma. La modalità `--no-color` e la variabile `NO_COLOR` disabilitano i colori. In uno script specifica sempre il nodo.
+
+1. **Nodo.** Seleziona `mia` sul controller e `jeeg` sull'esecutore. La console riprende nodo e profilo se esistono già.
+2. **Profilo.** `data-platform` abilita 14 ruoli selezionabili. `minimal` ne abilita 5. Per provare configurazioni diverse usa directory MIA_HOME distinte.
+3. **Componenti.** `full` prepara i client locali su macOS ARM. `cli` installa solo i comandi e il profilo. La presenza dei binari non verifica l'autenticazione.
+4. **Piano.** Controlla origine, profilo e cartella. Solo `INSTALLA` avvia il setup. Una volta avviato, interrompere non annulla le installazioni già completate.
+
+Per un setup ripetibile e non interattivo usa `setup mia --profile minimal --cli-only --apply`. I flag globali precedono il comando. Se la shell non trova `mia`, aggiungi la directory restituita da `uv tool dir --bin` al PATH.
+
+## Configurazione in tre passaggi
+
+Sul controller MIA esegui `mia configure` una volta per sezione. Se il controller esegue task in automatico, sospendi prima gli invii con `mia pause`. I task già partiti continuano a lavorare.
+
+| Sezione | Scelte | Prova |
+| --- | --- | --- |
+| target | owner/repo, login dell'assegnatario, ruoli separati da spazi | `mia sync` e `mia status` |
+| fleet | Da 1 a 8 incarichi per nodo. Parti con 1 su ciascun Mac. | `mia status` |
+| route | Ruolo, nodo, ID del modello effettivamente disponibile nel provider. Il valore `-` ripristina il default di AO. | `mia dispatch owner/repo 42` senza --apply |
+
+Controlla il riepilogo e digita `SALVA`. Modificare un target preserva la sua lista CI e le impostazioni di riconciliazione. Il cambio di modello non modifica il provider del ruolo. Il programma non crea label, cloni, token o account. Se il file cambia durante la procedura, ripeti l'operazione.
+
+## Log strutturati
+
+Il registro si trova in `$MIA_HOME/logs/factory.jsonl`, per impostazione iniziale `~/.config/mia-factory/logs/factory.jsonl`. Il programma ruota il file a 2 MiB e conserva quattro copie oltre al file attivo. I processi coordinano la scrittura con un lock. I nuovi file sono privati, con permessi 0600. Se il registro non è scrivibile il processo segnala il problema su stderr e continua.
+
+```bash
+mia --trace sync
+mia logs -n 50
+mia logs -f --level warning
+mia logs --trace-id 1ab23cd45ef67890 --json
+mia --trace serve
+```
+
+Sostituisci l'ID di esempio con quello della tua esecuzione. Il livello è una soglia tra debug, info, warning ed error. Il formato JSON contiene timestamp UTC, ID di correlazione, severità, evento e campi tecnici come durata in millisecondi, tool, ruolo, nodo o numero issue. Per correlare un repository usa il codice progetto stampato da `mia bind`. Ogni ciclo di polling ha il proprio ID. Le anteprime non creano il registro.
+
+Il flag `--trace` aggiunge eventi di debug e li mostra anche su stderr. Il registro strutturato esclude testo delle issue, prompt, note, argv completi, output dei provider, variabili di ambiente ed errori testuali. I comandi interattivi, le schermate di AO, le risposte di `mia status`, il database e gli eventuali log di launchd possono contenere dati privati. Non pubblicarli. Il registro operativo è locale e modificabile, non è una prova di audit immutabile.
+
+### Se qualcosa si ferma
+
+- `sync.incomplete` indica accesso o risposta GitHub da verificare. Controlla `gh auth status`, poi esegui `mia --trace sync`.
+- `queue.wait` indica un incarico rinviato. Controlla i posti occupati, `ao hosts` e `ao project ls --host JEEG`.
+- `ao.dispatch.failed` dopo `queue.reserved` può indicare che il worker sia già partito. Controlla AO e `mia history owner/repo 42` prima di riaccodare.
+- La pausa web compare come `web.pause`. Verifica lo stato con `mia status` e riattiva soltanto quando il problema è risolto.

@@ -4,6 +4,7 @@ import sqlite3
 import time
 from subprocess import TimeoutExpired
 from . import github as gh
+from .tracing import emit, span
 from .config import CAT, HOME, repo_id, require, run, target
 
 
@@ -37,7 +38,9 @@ def sync(db, c):
     failures = []
     for repo, t in c["targets"].items():
         try:
-            data = gh.scan(repo, t)
+            with span("github.scan", target=repo_id(repo)):
+                data = gh.scan(repo, t)
+                emit("github.issues", count=len(data["issues"]), target=repo_id(repo))
             if t.get("reconcile_merged") is True:
                 opened = {i["n"] for i in data["issues"]}
                 jobs = db.execute("SELECT n FROM jobs WHERE repo=? AND state='sent'", (repo,)).fetchall()
@@ -50,6 +53,7 @@ def sync(db, c):
                 db.execute("INSERT OR REPLACE INTO snapshots VALUES(?,?,?,NULL)",
                            (repo, now(), json.dumps(data)))
         except (ValueError, KeyError, TypeError, RuntimeError, OSError, TimeoutError, TimeoutExpired) as err:
+            emit("sync.incomplete", "error", error=type(err).__name__, target=repo_id(repo))
             failures.append(repo)
             with db:
                 db.execute("""INSERT INTO snapshots VALUES(?,0,'{}',?)
@@ -101,6 +105,7 @@ def command(c, repo, n, role, note=""):
 
 
 def record(db, repo, n, event, note=""):
+    emit("queue." + event, "warning" if event == "deferred" else "info", target=repo_id(repo), issue=n)
     db.execute("INSERT INTO history VALUES(?,?,?,?,?)", (repo, n, now(), event, note))
 
 
@@ -145,7 +150,8 @@ def dispatch(db, c, repo, n, apply=False):
         db.execute("INSERT INTO jobs VALUES(?,?,?,?,?,?)", (repo, n, i["role"], node, "uncertain", now()))
         record(db, repo, n, "reserved", node + "/" + i["role"])
     # A timeout may happen after AO accepted the request. Never retry a spawn blindly.
-    run(*args, timeout=120)
+    with span("ao.dispatch", target=repo_id(repo), node=node, role=i["role"], issue=n):
+        run(*args, timeout=120)
     with db:
         db.execute("UPDATE jobs SET state='sent' WHERE repo=? AND n=?", (repo, n))
         record(db, repo, n, "sent")
@@ -169,6 +175,7 @@ def tick(db, c):
         try:
             dispatch(db, c, repo, n, True)
         except Exception as exc:
+            emit("queue.wait", "warning", target=repo_id(repo), issue=n, error=type(exc).__name__)
             with db:
                 reason = str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__
                 last = db.execute("SELECT n,event,note FROM history WHERE repo=? ORDER BY rowid DESC LIMIT 1",

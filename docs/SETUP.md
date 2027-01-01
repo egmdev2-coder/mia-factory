@@ -4,7 +4,7 @@
 
 Usa un account macOS standard dedicato e un volume cifrato. Il percorso assistito è per macOS Apple Silicon in modalità nativa. Installa gli strumenti Apple con `xcode-select --install` e [Homebrew](https://brew.sh/). Segui le istruzioni finali di Homebrew per il PATH. Non lanciare gli script come root.
 
-Installa uv con `brew install uv` se necessario. Segui [l’avvio rapido via uvx](../README.md#avvio-rapido-con-uvx) da una cartella qualsiasi. Fissa lo stesso SHA sui due nodi. I comandi seguenti sono l’alternativa per chi possiede già il clone.
+Installa uv con `brew install uv` se necessario. Segui [l’avvio rapido via uvx](../README.md#1-avvia-il-setup) da una cartella qualsiasi. Esegui `uvx --from git+https://github.com/egmdev2-coder/mia-factory.git mia setup` per aprire il [menu interattivo](CONSOLE.md). Controlla nodo e profilo, poi digita `INSTALLA` oppure premi Invio per annullare. Con il nodo esplicito il setup mostra il piano finché non aggiungi `--apply`. Fissa lo stesso SHA sui due nodi. I comandi seguenti sono l’alternativa per chi possiede già il clone.
 
 | Nodo | Comando |
 | --- | --- |
@@ -13,7 +13,7 @@ Installa uv con `brew install uv` se necessario. Segui [l’avvio rapido via uvx
 
 Il setup controlla Git, installa le CLI mancanti (gh, Claude Code, Codex, agy e AO) e reinstalla la CLI MIA con Python 3.12 tramite uv. La CLI resta disponibile anche dopo la pulizia della cache uvx. La prima installazione di AO CLI richiede la [release 0.16.3](https://github.com/OrchestratorInc/agent-orchestrator/releases/tag/v0.16.3). Un AO già presente viene mantenuto. Controlla la compatibilità prima di un aggiornamento. Homebrew e lo script ufficiale agy usano le versioni disponibili al momento. Il setup riproduce ruoli e configurazioni, senza garantire binari identici nel tempo.
 
-Gli installer remoti di [AO](https://docs.orchestrator.inc/installation/) e [Antigravity](https://antigravity.google/docs/getting-started/?tab=cli) vengono scaricati via HTTPS e lanciati solo con `--apply`. Se preferisci ispezionarli, installa le CLI manualmente prima dello script. Conserva uno storico privato delle versioni. Non installare il vecchio pacchetto npm di AO.
+Gli installer remoti di [AO](https://docs.orchestrator.inc/installation/) e [Antigravity](https://antigravity.google/docs/getting-started/?tab=cli) vengono scaricati via HTTPS e lanciati solo dopo `INSTALLA` o con `--apply`. Se preferisci ispezionarli, installa le CLI manualmente prima dello script. Conserva uno storico privato delle versioni. Non installare il vecchio pacchetto npm di AO.
 
 ```bash
 export PATH="$HOME/.local/bin:$(uv tool dir --bin):$PATH"
@@ -75,7 +75,9 @@ ao project ls
 
 `mia bind` ricava l'ID del progetto AO da owner/repo e lo stampa. Verifica che i due nodi mostrino lo stesso ID. Non importare automaticamente .env, chiavi o istruzioni dai repository. Per fixture private rendi disponibili copie approvate, separate dai dati di produzione, in ciascun worktree con lo script di setup AO del progetto.
 
-Solo su **MIA** aggiungi la destinazione autorizzata. Il secondo parametro è il login dell'assegnatario GitHub, che può essere diverso dal proprietario. Ogni altro parametro è un ruolo abilitato.
+Solo su **MIA** esegui `mia configure`, scegli `target` e inserisci repository, login assegnatario e ruoli (includi `docs qa` per il collaudo). Digita `SALVA`, poi esegui `mia sync` e `mia serve`.
+
+Per gli script puoi usare la forma seguente. Il secondo parametro è il login dell'assegnatario GitHub, che può essere diverso dal proprietario. Ogni altro parametro è un ruolo abilitato.
 
 ```bash
 mia target owner/repo LOGIN_GITHUB lead backend review qa docs

@@ -4,11 +4,28 @@ build-backend = "uv_build"
 
 [project]
 name = "mia-factory"
-version = "0.2.0"
+version = "0.3.0"
 description = "Local-first control plane for an Orchestrator fleet on Apple Silicon"
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = []
+keywords = ["agent-orchestrator", "automation", "github", "macos", "uvx"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Programming Language :: Python :: 3 :: Only",
+  "Operating System :: MacOS :: MacOS X",
+  "Topic :: Software Development",
+]
+
+[project.urls]
+Homepage = "https://github.com/egmdev2-coder/mia-factory"
+Documentation = "https://github.com/egmdev2-coder/mia-factory/blob/main/docs/SETUP.md"
+Issues = "https://github.com/egmdev2-coder/mia-factory/issues"
+Source = "https://github.com/egmdev2-coder/mia-factory"
+Changelog = "https://github.com/egmdev2-coder/mia-factory/blob/main/CHANGELOG.md"
 
 [project.scripts]
 mia = "mia.cli:main"

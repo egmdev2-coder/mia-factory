@@ -24,6 +24,7 @@ jobs:
           version: "0.13.15"
           enable-cache: false
       - run: bash scripts/check.sh
+      - run: bash scripts/test-index.sh
       - name: Run uvx from GitHub without a local checkout in the client directory
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}

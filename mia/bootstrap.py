@@ -12,13 +12,19 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from . import config as cfg
+from .tracing import span
 
 AO_VERSION = "0.16.3"
 
 
 def source():
     dist = distribution("mia-factory")
-    info = json.loads(dist.read_text("direct_url.json") or "{}")
+    direct = dist.read_text("direct_url.json")
+    if direct is None:
+        # PEP 610 intentionally omits this file for name-based index installs.
+        cfg.require(re.fullmatch(r"[0-9]+(?:[.][0-9]+){2}", dist.version), "Versione indice non valida")
+        return f"mia-factory=={dist.version}"
+    info = json.loads(direct)
     url = info.get("url", "")
     parsed = urlsplit(url)
     vcs = info.get("vcs_info", {})
@@ -72,12 +78,15 @@ def setup(node, profile, apply=False, cli_only=False):
     os.environ["PATH"] = f"{Path.home()}/.local/bin:/opt/homebrew/bin:/usr/local/bin:" + os.environ["PATH"]
     cfg.require(shutil.which("uv"), "Installa uv e rendilo disponibile nel PATH")
     if not cli_only:
-        install_dependencies()
+        with span('setup.dependencies'):
+            install_dependencies()
     version = f"{sys.version_info.major}.{sys.version_info.minor}" if cli_only else "3.12"
-    subprocess.run(["uv", "tool", "install", "--python", version, "--reinstall", origin], check=True)
+    with span("setup.install"):
+        subprocess.run(["uv", "tool", "install", "--python", version, "--reinstall", origin], check=True)
     bindir = Path(subprocess.check_output(["uv", "tool", "dir", "--bin"], text=True).strip())
     cli = str(bindir / "mia")
-    subprocess.run([cli, "init", node, "--profile", profile], check=True)
+    with span("setup.init", node=node):
+        subprocess.run([cli, "init", node, "--profile", profile], check=True)
     subprocess.run([cli, "doctor"], check=True)
     return {**plan, "mode": "installed", "bin": cli,
             "next": "Controlla PATH, accessi provider e pairing AO. Vedi docs/SETUP.md"}
