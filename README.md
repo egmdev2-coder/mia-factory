@@ -4,33 +4,33 @@
 
 MIA controlla le issue autorizzate e assegna il lavoro a sessioni AO locali o remote. JEEG esegue i task che richiedono un ambiente di sviluppo più capiente. GitHub gestisce review, controlli, merge e rilasci. Il controller non offre comandi di deploy, push, tag o merge.
 
-> **Stato 0.1.0 · pilota.** Avvio in sola osservazione. L'invio automatico è esplicito. Prima di abilitarlo collauda le due macchine con un repository di prova. Il progetto non contiene dati di clienti, elenchi di repository privati o credenziali.
+> **Stato 0.2.0 · pilota.** Avvio in sola osservazione. L'invio automatico è esplicito. Prima di abilitarlo collauda le due macchine con un repository di prova. Il progetto non contiene dati di clienti, elenchi di repository privati o credenziali.
 
-## Avvio rapido
+## Avvio rapido con uvx
 
-Su ciascun Mac, con Homebrew e gli strumenti da riga di comando Apple già installati, scegli un solo nodo. La prima esecuzione senza `--apply` mostra il piano.
-
-```bash
-git clone https://github.com/egmdev2-coder/mia-factory.git
-cd mia-factory
-bash scripts/setup.sh mia
-bash scripts/setup.sh mia --apply
-```
-
-Sul Mac destinato al lavoro remoto usa invece `bash scripts/setup.sh jeeg --apply`. Non avviare due controller. Completa [autenticazione e abbinamento](docs/SETUP.md) prima di assegnare le prime issue.
-
-Per vedere il catalogo o usare la CLI senza installarla stabilmente, con uv disponibile, dalla radice del clone esegui
+Prerequisiti per il setup completo su Mac Apple Silicon: Git, Homebrew e uv (include uvx). Se manca uv esegui `brew install uv`. Per una prova puoi eseguire il piano senza `--apply`. Non occorre clonare il repository.
 
 ```bash
-uvx --from . mia catalog
-uvx --from . mia doctor
+uvx --from git+https://github.com/egmdev2-coder/mia-factory.git mia setup mia
 ```
 
-Per eseguire una revisione immutabile senza clone, sostituisci `COMMIT_SHA` con lo SHA del commit approvato. Le CLI esterne restano prerequisiti separati.
+Per l'installazione esegui **solo il comando del nodo interessato**.
+
+**MIA · server**
 
 ```bash
-uvx --from 'git+https://github.com/egmdev2-coder/mia-factory.git@COMMIT_SHA' mia doctor
+uvx --from git+https://github.com/egmdev2-coder/mia-factory.git mia setup mia --apply
 ```
+
+**JEEG · worker**
+
+```bash
+uvx --from git+https://github.com/egmdev2-coder/mia-factory.git mia setup jeeg --apply
+```
+
+Il piano mostra l'origine con SHA. Per replicare la stessa versione su entrambi i Mac usa nel comando l'URL completo di `@SHA` restituito dal piano. L'installazione persistente usa quel commit. Le versioni dei tool esterni possono cambiare. L'opzione `--cli-only --apply` installa solo la CLI e inizializza il profilo, utile per il collaudo senza agenti.
+
+Il pacchetto arriva da GitHub con `--from`. Non è stata pubblicata una versione su PyPI. Dopo il setup usa `mia doctor` e completa [login, abbinamento e registrazione dei progetti](docs/SETUP.md). Il setup non abilita tunnel né avvia worker. Per un clone esistente rimane disponibile `bash scripts/setup.sh mia --apply`.
 
 ## Componenti
 
