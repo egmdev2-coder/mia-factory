@@ -13,9 +13,15 @@ Per un setup ripetibile e non interattivo usa `setup mia --profile minimal --cli
 
 ## Verifica del nodo
 
-`mia doctor` conserva la risposta JSON dei percorsi. Il setup completo esegue anche `mia doctor --full`. Questo comando controlla piattaforma, sessione grafica, Homebrew, versioni, build AO, servizio e dashboard sul controller. Dopo un primo errore riprova una sola volta Claude. Per GitHub esegue `gh api user` senza riportare il login, i token o l'output grezzo. I controlli indicano problemi da esaminare, senza attestare le quote dei provider o i permessi sui singoli repository. Un avviso non rende fallita l'installazione. Usa `mia doctor --full --json` per automazioni e verifica i campi `ok`.
+`mia doctor` conserva la risposta JSON dei percorsi. Il setup completo esegue anche `mia doctor --full`. Questo comando controlla piattaforma, sessione grafica, Homebrew, versioni, build AO, servizio e dashboard sul controller. Dopo un primo errore riprova una sola volta Claude. Per GitHub con target espliciti o senza organizzazioni esegue `gh api user` senza riportare il login, i token o l'output grezzo. I controlli indicano problemi da esaminare, senza attestare le quote dei provider o i permessi sui singoli repository. Un avviso non rende fallita l'installazione. Usa `mia doctor --full --json` per automazioni e verifica i campi `ok`.
 
 `mia service ao-install` controlla la sessione grafica di macOS, mantiene un servizio già pronto e si ferma in caso di stato ambiguo. `mia service monitor` e `mia service auto` verificano anche la modalità restituita dalla dashboard. Per il telefono vedi [Web e mobile](WEB.md).
+
+## GitHub App per tutta l’organizzazione
+
+Per la sola osservazione segui la [procedura GitHub completa](ORGANIZATIONS.md), inclusi [permessi](ORGANIZATIONS.md#permessi) e [installazione](ORGANIZATIONS.md#4-installazione). Usa `mia org setup NOME`, poi `mia org connect NOME` e `mia org status NOME`. Per rimuovere il collegamento locale usa `mia org disconnect NOME`. La revoca su GitHub è separata.
+
+Se usi solo organizzazioni, `mia doctor --full` controlla la presenza delle chiavi locali. La sincronizzazione effettiva si verifica con `mia org status NOME`. Il login gh serve per i target espliciti.
 
 ## Configurazione in tre passaggi
 

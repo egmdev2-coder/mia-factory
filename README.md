@@ -10,7 +10,7 @@ MIA seleziona le issue assegnate e pronte, controlla le dipendenze e avvia sessi
 
 **0.3.2 · pilota su GitHub.** Avvio in osservazione. Il setup non abilita connessioni remote, login, spese API o invio automatico. I client AI usano i rispettivi account e limiti.
 
-[Setup guidato](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/SETUP.md) · [Console e log](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/CONSOLE.md) · [Agenti e MCP](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/AGENTS.md) · [Operazioni](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/OPERATIONS.md) · [Pubblicazione](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/PUBLISH.md)
+[Setup guidato](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/SETUP.md) · [GitHub App e permessi](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/ORGANIZATIONS.md#permessi) · [Console e log](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/CONSOLE.md) · [Agenti e MCP](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/AGENTS.md) · [Operazioni](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/OPERATIONS.md) · [Pubblicazione](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/PUBLISH.md)
 
 ## 1. Avvia il setup
 
