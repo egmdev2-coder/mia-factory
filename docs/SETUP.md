@@ -25,6 +25,15 @@ ao remote --help
 
 Se manca un comando, riapri la shell e verifica il PATH. Conferma la presenza di `--host`, `--issue`, `--permission` e `--project`. Il percorso risolto da `mia doctor` da solo non conferma il login.
 
+### Aggiornare una CLI 0.2.0 già installata
+
+La distribuzione Python ora si chiama `mia-jeeg`. Il percorso di configurazione, il nome del repository e i comandi `mia` e `mia-factory` restano invariati. Se il Mac non ha già la CLI, salta questo paragrafo.
+
+1. Esegui `uv tool list`. Procedi solo se il vecchio pacchetto `mia-factory` corrisponde alla tua installazione MIA. Se trovi un altro programma con lo stesso nome, fermati e controlla i percorsi.
+2. Ferma il servizio con `mia service stop` se attivo, chiudi eventuali sessioni `mia serve` e salva una copia privata di `MIA_HOME` (di default `~/.config/mia-factory`).
+3. Rimuovi la vecchia CLI con `uv tool uninstall mia-factory`. Il setup evita di sovrascrivere eseguibili in conflitto.
+4. Ripeti il setup su ciascun nodo mantenendo ambiente, nodo e profilo. Controlla `mia --version`, `mia doctor` e su MIA `mia status`. Se usavi il servizio, riparti con `mia service monitor`.
+
 ## 2 · Identità e servizio AO
 
 Accedi con ciascun client sul Mac che deve usarlo. Avvia `claude`, `codex` e `agy` in una cartella vuota e completa gli accessi interattivi. Scegli i piani personali se disponibili, senza impostare fallback API. Non copiare le sessioni OAuth da un computer all'altro. Controlla quote e costi effettivi nel provider.

@@ -6,8 +6,8 @@ import tarfile
 import tomllib
 import zipfile
 
-version = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
-stem = f"mia_factory-{version}"
+project = tomllib.loads(Path("pyproject.toml").read_text())["project"]
+stem = project["name"].replace("-", "_") + "-" + project["version"]
 folder = Path(sys.argv[1])
 wheel = folder / f"{stem}-py3-none-any.whl"
 source = folder / f"{stem}.tar.gz"

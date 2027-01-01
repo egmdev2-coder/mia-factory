@@ -23,13 +23,27 @@ class GuidedSetup(unittest.TestCase):
         with patch.object(bootstrap, "distribution") as d:
             d.return_value.read_text.return_value = None
             d.return_value.version = "0.3.0"
-            self.assertEqual(bootstrap.source(), "mia-factory==0.3.0")
+            self.assertEqual(bootstrap.source(), "mia-jeeg==0.3.0")
             d.return_value.version = "0.3.0 --bad-flag"
             self.assertRaises(ValueError, bootstrap.source)
 
+    def test_upgrade_does_not_replace_other_tools(self):
+        old = self.root / "mia-factory" / "bin" / "mia"
+        old.parent.mkdir(parents=True)
+        old.write_text("legacy")
+        entry = self.root / "mia"
+        entry.symlink_to(old)
+        with self.assertRaisesRegex(ValueError, "uv tool uninstall mia-factory"):
+            bootstrap.check_bins(self.root, self.root)
+        self.assertEqual(entry.read_text(), "legacy")
+        entry.unlink()
+        entry.write_text("other")
+        self.assertRaises(ValueError, bootstrap.check_bins, self.root, self.root)
+        self.assertEqual(entry.read_text(), "other")
+
     def test_preview_cancel_is_clean(self):
         with patch("builtins.input", side_effect=["", "", "2", ""]), \
-                patch.object(bootstrap, "source", return_value="mia-factory==0.3.0"), \
+                patch.object(bootstrap, "source", return_value="mia-jeeg==0.3.0"), \
                 patch.object(bootstrap.subprocess, "run") as run:
             console.wizard()
             run.assert_not_called()

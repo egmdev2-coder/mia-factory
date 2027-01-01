@@ -16,16 +16,18 @@ MIA seleziona le issue assegnate e pronte, controlla le dipendenze e avvia sessi
 
 Per il setup completo servono macOS Apple Silicon, Git, [Homebrew](https://brew.sh/) e [uv](https://docs.astral.sh/uv/). Se manca uv, installalo con `brew install uv`. Per una prova isolata è disponibile anche la sola CLI. Non serve clonare il repository.
 
+Hai già installato la versione 0.2.0? Segui prima la [procedura di aggiornamento](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/SETUP.md#aggiornare-una-cli-020-già-installata).
+
 **Da GitHub** · esegui su ogni Mac da un terminale interattivo.
 
 ```bash
 uvx --from git+https://github.com/egmdev2-coder/mia-factory.git mia setup
 ```
 
-**Da PyPI** · usa questa forma solo dopo aver verificato che la versione 0.3.0 sia pubblicata dal workflow di questo repository. Il nome da solo non certifica l'origine del pacchetto.
+**Da PyPI** · la distribuzione Python si chiama `mia-jeeg`. Il comando installato resta `mia`. Usa questa forma solo dopo aver verificato che la versione 0.3.0 sia pubblicata dal workflow di questo repository. Il nome da solo non certifica l'origine del pacchetto.
 
 ```bash
-uvx mia-factory@0.3.0 setup
+uvx mia-jeeg@0.3.0 setup
 ```
 
 La console elenca gli strumenti presenti, chiede nodo, profilo e componenti e mostra il piano. Digita **INSTALLA** per confermare. Invio sulla conferma annulla. Con `:q` esci prima di scrivere. Per terminali senza colori usa `--no-color` prima del sottocomando.

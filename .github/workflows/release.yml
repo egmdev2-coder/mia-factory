@@ -51,7 +51,7 @@ jobs:
           python - <<'PY'
           import os, tomllib
           meta = tomllib.load(open("pyproject.toml", "rb"))["project"]
-          if meta["name"] != "mia-factory" or (os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch"
+          if meta["name"] != "mia-jeeg" or (os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch"
               and meta["version"] != os.environ["REQUESTED"]):
               raise SystemExit("Package name or version mismatch")
           print(meta["name"], meta["version"])
@@ -66,8 +66,8 @@ jobs:
           sha256sum dist/*.whl dist/*.tar.gz | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Check public project name (informational)
         run: |
-          result=$(curl --silent --show-error --max-time 12 --output /dev/null --write-out '%{http_code}' https://pypi.org/pypi/mia-factory/json || true)
-          echo "PyPI mia-factory metadata HTTP $result (404 does not guarantee availability)" | tee -a "$GITHUB_STEP_SUMMARY"
+          result=$(curl --silent --show-error --max-time 12 --output /dev/null --write-out '%{http_code}' https://pypi.org/pypi/mia-jeeg/json || true)
+          echo "PyPI mia-jeeg metadata HTTP $result (404 does not guarantee availability)" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: python-dist

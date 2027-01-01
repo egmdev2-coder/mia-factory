@@ -3,7 +3,7 @@ import json
 import os
 from contextlib import nullcontext
 from importlib.metadata import version, PackageNotFoundError
-from . import tracing
+from . import DISTRIBUTION, tracing
 import shutil
 import subprocess
 from contextlib import closing
@@ -14,7 +14,7 @@ from .config import CAT, HOME, bind, init, mcp, read, register, require, target
 def parser():
     p = argparse.ArgumentParser(prog="mia", description="Multi agent Intelligence Architecture")
     try:
-        release = version("mia-factory")
+        release = version(DISTRIBUTION)
     except PackageNotFoundError:
         release = "source"
     p.add_argument("--version", action="version", version=f"MIA {release}")

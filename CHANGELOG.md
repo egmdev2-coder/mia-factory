@@ -8,7 +8,7 @@
 - Supporto uvx da indice Python, licenza Apache 2.0 e verifica dei contenuti di wheel e sdist.
 - Workflow manuale con controlli su CI, branch e reviewer. [Guida a PyPI](docs/PUBLISH.md).
 
-Per aggiornare da 0.2.0 salva una copia privata di MIA_HOME, ferma il servizio, ripeti il setup conservando nodo e profilo, poi verifica `mia doctor` e riavvia in osservazione. Il registro raccoglie gli eventi dalla nuova installazione.
+Per passare dalla distribuzione 0.2.0 a `mia-jeeg` segui la [procedura di aggiornamento](docs/SETUP.md#aggiornare-una-cli-020-già-installata). Il registro raccoglie gli eventi dalla nuova installazione.
 
 ## 0.2.0 · Installazione da Git
 

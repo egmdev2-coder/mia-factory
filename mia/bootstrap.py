@@ -11,19 +11,19 @@ from importlib.metadata import distribution
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from . import config as cfg
+from . import DISTRIBUTION, config as cfg
 from .tracing import span
 
 AO_VERSION = "0.16.3"
 
 
 def source():
-    dist = distribution("mia-factory")
+    dist = distribution(DISTRIBUTION)
     direct = dist.read_text("direct_url.json")
     if direct is None:
         # PEP 610 intentionally omits this file for name-based index installs.
         cfg.require(re.fullmatch(r"[0-9]+(?:[.][0-9]+){2}", dist.version), "Versione indice non valida")
-        return f"mia-factory=={dist.version}"
+        return f"{DISTRIBUTION}=={dist.version}"
     info = json.loads(direct)
     url = info.get("url", "")
     parsed = urlsplit(url)
@@ -63,11 +63,27 @@ def install_dependencies():
                 subprocess.run([shell, str(path), *opts], check=True)
 
 
+def check_bins(bindir, tools):
+    """Refuse collisions before installing providers. Never force-replace user tools."""
+    for name in ("mia", "mia-factory", DISTRIBUTION):
+        entry = bindir / name
+        if entry.is_symlink():
+            target = entry.resolve()
+            if target == (tools / DISTRIBUTION / "bin" / name).resolve():
+                continue
+            if target == (tools / "mia-factory" / "bin" / name).resolve():
+                raise ValueError("CLI precedente rilevata. Verifica uv tool list, ferma il servizio "
+                                 "se attivo, salva MIA_HOME, poi esegui uv tool uninstall mia-factory "
+                                 "e ripeti il setup. Vedi docs/SETUP.md.")
+        cfg.require(not entry.exists() and not entry.is_symlink(),
+                    f"Comando già presente in {entry}. Controlla il proprietario prima di procedere.")
+
+
 def setup(node, profile, apply=False, cli_only=False):
     origin = source()
     plan = {"node": node, "profile": profile, "source": origin, "state": str(cfg.HOME),
-            "tools": ["mia", "mia-factory"] if cli_only else
-                     ["gh", "claude", "codex", "agy", f"ao {AO_VERSION} se assente", "mia", "mia-factory"],
+            "tools": ["mia", "mia-factory", DISTRIBUTION] if cli_only else
+                     ["gh", "claude", "codex", "agy", f"ao {AO_VERSION} se assente", "mia", "mia-factory", DISTRIBUTION],
             "automatic_dispatch": False, "remote_access_enabled_by_setup": False}
     if not apply:
         return {**plan, "mode": "preview", "next": "Aggiungi --apply per installare"}
@@ -77,13 +93,15 @@ def setup(node, profile, apply=False, cli_only=False):
                     "Nodo o profilo diverso. Usa un altro MIA_HOME.")
     os.environ["PATH"] = f"{Path.home()}/.local/bin:/opt/homebrew/bin:/usr/local/bin:" + os.environ["PATH"]
     cfg.require(shutil.which("uv"), "Installa uv e rendilo disponibile nel PATH")
+    bindir = Path(subprocess.check_output(["uv", "tool", "dir", "--bin"], text=True).strip())
+    tools = Path(subprocess.check_output(["uv", "tool", "dir"], text=True).strip())
+    check_bins(bindir, tools)
     if not cli_only:
         with span('setup.dependencies'):
             install_dependencies()
     version = f"{sys.version_info.major}.{sys.version_info.minor}" if cli_only else "3.12"
     with span("setup.install"):
         subprocess.run(["uv", "tool", "install", "--python", version, "--reinstall", origin], check=True)
-    bindir = Path(subprocess.check_output(["uv", "tool", "dir", "--bin"], text=True).strip())
     cli = str(bindir / "mia")
     with span("setup.init", node=node):
         subprocess.run([cli, "init", node, "--profile", profile], check=True)
