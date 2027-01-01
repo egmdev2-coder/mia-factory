@@ -98,4 +98,4 @@ bash scripts/test-index.sh
 bash scripts/test-uvx.sh
 ```
 
-La CI aggiunge il test da GitHub su macOS e Linux, il rendering in Chrome e la verifica di wheel e distribuzione sorgente. Il collaudo dei login, di AO e delle operazioni reali sui Mac resta separato.
+La CI aggiunge il test da GitHub su macOS 15 ARM64 e Linux, il rendering in Chrome e la verifica di wheel e distribuzione sorgente. Il collaudo dei login, di AO e delle operazioni reali sui Mac resta separato.
