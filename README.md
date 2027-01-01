@@ -8,7 +8,7 @@
 
 MIA seleziona le issue assegnate e pronte, controlla le dipendenze e avvia sessioni di [Agent Orchestrator](https://orchestrator.inc/) sul nodo previsto. Ogni sessione riceve ruolo, skill e istruzioni di verifica. Da terminale o browser puoi seguire la coda e sospendere i nuovi invii. GitHub gestisce PR, controlli, merge e rilasci.
 
-**0.3.0 · pilota.** Avvio in osservazione. Il setup non abilita connessioni remote, login, spese API o invio automatico. I client AI usano i rispettivi account e limiti.
+**0.3.1 · pilota su GitHub.** Avvio in osservazione. Il setup non abilita connessioni remote, login, spese API o invio automatico. I client AI usano i rispettivi account e limiti.
 
 [Setup guidato](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/SETUP.md) · [Console e log](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/CONSOLE.md) · [Agenti e MCP](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/AGENTS.md) · [Operazioni](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/OPERATIONS.md) · [Pubblicazione](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/PUBLISH.md)
 
@@ -48,6 +48,16 @@ uvx --from "$SRC" mia setup jeeg --cli-only
 
 Il setup completo installa con uv la CLI persistente e prepara le CLI mancanti di AO, GitHub, Claude Code, Codex e Antigravity. Per aggiornare in modo controllato conserva un backup e ripeti il setup con la nuova revisione. Un profilo esistente viene conservato.
 
+### Dalla versione 0.3.1 su GitHub
+
+Il setup completo esegue `mia doctor --full`. Puoi usare `mia service ao-install` per il servizio di Orchestrator su entrambi i Mac. Sul controller avvia `mia service monitor` oppure `mia serve` in primo piano. Usa un solo controller.
+
+La dashboard funziona in locale senza servizi aggiuntivi. Per browser e telefono puoi scegliere un reverse proxy HTTPS già gestito oppure ngrok con login Google. Consulta [Web e mobile](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/WEB.md). Il wizard propone `local` come scelta iniziale. I comandi `mia access` richiedono la versione aggiornata. Chi usa la 0.3.0 può aggiornare il controller già in osservazione con il wizard.
+
+```bash
+uvx --refresh --from git+https://github.com/egmdev2-coder/mia-factory.git mia access onboard
+```
+
 ## 2. Collega i nodi
 
 Verifica i binari con `mia doctor`. Completa i login e l'abbinamento descritti nella [guida ai Mac e all'iPhone](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/SETUP.md). Registra lo stesso repository su entrambi i nodi. Usa un clone dedicato per nodo.
@@ -61,10 +71,10 @@ Solo sul controller MIA scegli i repository, il login assegnatario e i ruoli con
 ```bash
 mia configure
 mia sync
-mia serve
+mia status
 ```
 
-Apri [la dashboard locale](http://127.0.0.1:8765). Per un invio servono un assegnatario abilitato, `mia:ready`, una sola label di ruolo come `mia:docs` e nessuna dipendenza GitHub aperta. Un nodo irraggiungibile lascia il lavoro in coda. Non abilitare l'intake parallelo di AO sugli stessi task.
+Se il servizio non è già attivo, esegui `mia serve`. Apri [la dashboard locale](http://127.0.0.1:8765). Per un invio servono un assegnatario abilitato, `mia:ready`, una sola label di ruolo come `mia:docs` e nessuna dipendenza GitHub aperta. Un nodo irraggiungibile lascia il lavoro in coda. Non abilitare l'intake parallelo di AO sugli stessi task.
 
 ## 3. Controlla il lavoro
 

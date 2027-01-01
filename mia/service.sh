@@ -33,4 +33,3 @@ PY
 plutil -lint "$plist"
 if launchctl print "$domain/$label" >/dev/null 2>&1; then launchctl bootout "$domain/$label"; fi
 launchctl bootstrap "$domain" "$plist"
-echo "MIA $1 · http://127.0.0.1:8765"

@@ -4,7 +4,7 @@ import secrets
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from contextlib import closing
-from . import factory as f
+from . import access, factory as f
 from .config import ROOT, read
 from .tracing import operation
 
@@ -18,13 +18,14 @@ def server(port):
             pass
 
         def trusted(self):
-            return self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}"
+            return access.origin(self.headers, self.server.server_port)
 
         def respond(self, data, mime="application/json"):
             self.send_response(200)
             self.send_header("Content-Type", mime + "; charset=utf-8")
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
+            self.send_header("X-MIA-Access", "v1")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; "
                              "style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
@@ -33,10 +34,14 @@ def server(port):
             self.wfile.write(data)
 
         def do_GET(self):
-            if not self.trusted():
+            origin = self.trusted()
+            if not origin:
                 return self.send_error(403)
             if self.path == "/":
-                self.respond((ROOT / "index.html").read_text().replace("__KEY__", key).encode(), "text/html")
+                gate = access.gateway() if origin.startswith("https://") else None
+                logout = '<a href="/ngrok/logout">Esci da ngrok</a>' if gate and gate["provider"] == "ngrok" else ""
+                html = (ROOT / "index.html").read_text().replace("__KEY__", key).replace("<!--LOGOUT-->", logout)
+                self.respond(html.encode(), "text/html")
             elif self.path == "/state":
                 with closing(f.database()) as db:
                     data = f.report(db, read())
@@ -46,7 +51,8 @@ def server(port):
                 self.send_error(404)
 
         def do_POST(self):
-            if not self.trusted() or self.headers.get("Origin") != "http://" + self.headers["Host"] or not (
+            origin = self.trusted()
+            if not origin or self.headers.get_all("Origin", []) != [origin] or not (
                 self.path in ("/pause", "/resume") and self.headers.get("X-MIA") == key
             ):
                 return self.send_error(403)

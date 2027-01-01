@@ -3,7 +3,7 @@ import json
 import os
 from contextlib import nullcontext
 from importlib.metadata import version, PackageNotFoundError
-from . import DISTRIBUTION, tracing
+from . import DISTRIBUTION, health, tracing
 import shutil
 import subprocess
 from contextlib import closing
@@ -28,6 +28,10 @@ def parser():
     s.add_argument("--profile", default="data-platform", choices=CAT["profiles"])
     s.add_argument("--apply", action="store_true", help="Installa e inizializza il nodo")
     s.add_argument("--cli-only", action="store_true", help="Solo CLI persistente e configurazione")
+    from .access import PROVIDERS
+    s = sub("access", "Accesso locale o remoto alla dashboard")
+    s.add_argument("action", choices=["providers", "onboard", "setup", "start", "status", "stop"])
+    s.add_argument("--provider", choices=PROVIDERS, help="Disponibile per setup e onboard")
     sub("configure", "Configurazione interattiva di repository, capacità e modelli")
     s = sub("logs", "Leggi il registro locale e filtra per trace")
     s.add_argument("-n", "--limit", type=int, default=30)
@@ -36,11 +40,13 @@ def parser():
     s.add_argument("--trace-id")
     s.add_argument("--json", action="store_true", help="Un evento JSON per riga")
     s = sub("service", "Gestisci il LaunchAgent di MIA su macOS")
-    s.add_argument("action", choices=["monitor", "auto", "status", "stop"])
+    s.add_argument("action", choices=["monitor", "auto", "status", "stop", "ao-install"])
     s = sub("init", "Crea configurazione privata")
     s.add_argument("node", choices=["mia", "jeeg"])
     s.add_argument("--profile", default="data-platform", choices=CAT["profiles"])
-    sub("doctor", "Percorsi e prerequisiti locali")
+    s = sub("doctor", "Percorsi e prerequisiti locali")
+    s.add_argument("--full", action="store_true", help="Controlla client, sessione, login GitHub e servizi")
+    s.add_argument("--json", action="store_true", help="Risultati strutturati")
     sub("catalog", "Agenti, skill e profili")
     sub("bind", "Registra un clone su questo nodo").add_argument("path")
     s = sub("target", "Abilita una singola destinazione")
@@ -75,6 +81,9 @@ def execute(a):
         for row in tracing.tail(a.limit, a.level, a.trace_id, a.follow):
             print(json.dumps(row) if a.json else tracing.show(row), flush=True)
         return
+    if a.cmd == "access":
+        from .access import access
+        return access(a.action, a.provider)
     if a.cmd == "configure":
         from .console import configure
         return configure(a.trace)
@@ -95,6 +104,9 @@ def execute(a):
     if a.cmd == "catalog":
         return CAT
     if a.cmd == "doctor":
+        if a.full:
+            rows = health.report()
+            return rows if a.json else health.print_report(rows)
         tools = ["gh", "git", "uv", "ao", "claude", "codex", "agy"]
         return {"config": str(HOME), "paths": {k: shutil.which(k) for k in tools}}
     c = read()
@@ -136,7 +148,8 @@ def main():
         a = parser().parse_args()
         if a.no_color:
             os.environ["NO_COLOR"] = "1"
-        track = a.cmd in {"sync", "resolve", "pause", "resume", "target", "bind", "service", "serve"} or getattr(a, "apply", False)
+        track = a.cmd in {"access", "sync", "resolve", "pause", "resume", "target", "bind", "service", "serve"} or getattr(a, "apply", False)
+        track = track or (a.cmd == "doctor" and a.full and a.trace)
         scope = tracing.operation(a.cmd, a.trace) if track else nullcontext()
         with scope:
             result = execute(a)

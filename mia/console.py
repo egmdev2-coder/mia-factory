@@ -71,6 +71,8 @@ def wizard(verbose=False):
     print(ink("\n04 / Piano", "1;95"))
     print(f"  Nodo      {node.upper()}    ·    {profile}\n  Origine   {plan['source']}")
     print(f"  Tool      {', '.join(plan['tools'])}\n  Stato     {cfg.HOME}")
+    if mode == "full":
+        print("  Diagnostica finale inclusa · verifica della sessione GitHub con gh api user.")
     print("  Nessun login, tunnel, avvio di agenti o invio automatico.")
     if ask("Digita INSTALLA per procedere", "annulla") != "INSTALLA":
         print("  Annullato. Nessuna installazione.")
@@ -78,8 +80,12 @@ def wizard(verbose=False):
     with operation("setup", verbose, node=node):
         result = setup(node, profile, True, mode == "cli")
     print(ink("\n  ✓  CLI installata  " + result["bin"], "92"))
-    print("  Prossimo comando · mia configure" if node == "mia" else
-          "  Prossimo passo · verifica i login locali, poi abbina JEEG ad AO.")
+    if mode == "full":
+        print("  Per attivare AO come servizio utente · mia service ao-install")
+        print("  Controller in osservazione · mia service monitor" if node == "mia" else
+              "  Worker · verifica i login locali, poi abbina JEEG ad AO.")
+    else:
+        print("  Prossimo comando · mia doctor")
 
 
 def configure(verbose=False):

@@ -14,3 +14,7 @@ private/
 *.pem
 *.key
 *.bundle
+**/access/agent.yml
+**/access/settings.json
+**/access/enabled.json
+**/access/policy.json

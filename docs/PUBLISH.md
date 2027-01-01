@@ -35,7 +35,7 @@ Conferma con **Add**. Il nome del pacchetto Python è `mia-jeeg`. Il repository 
 ## 4 · Verifica senza pubblicare
 
 1. Attendi che [Factory checks](https://github.com/egmdev2-coder/mia-factory/actions/workflows/checks.yml) sia verde su `main`.
-2. Apri [Actions → Package release](https://github.com/egmdev2-coder/mia-factory/actions/workflows/release.yml) e premi **Run workflow**. Scegli branch `main`, destinazione `verify` e versione `0.3.0` senza prefisso. Usa sempre il numero effettivo in pyproject.toml.
+2. Apri [Actions → Package release](https://github.com/egmdev2-coder/mia-factory/actions/workflows/release.yml) e premi **Run workflow**. Scegli branch `main`, destinazione `verify` e versione `0.3.1` senza prefisso. Usa sempre il numero effettivo in pyproject.toml.
 3. Verifica che **build** e **guard** siano verdi e **publish** sia saltato. Il primo esegue test, build, controllo archivi, installazione da indice locale e `twine check --strict`. Rende disponibili i digest SHA-256 e l'artefatto `python-dist` per sette giorni. Il secondo controlla commit, CI, presenza di reviewer e regola su main. Verifica a mano anche il login del reviewer e le opzioni del punto 2. La modalità verify non prova l'autenticazione a PyPI.
 4. Se guard fallisce, apri lo step rosso. Controlla che il commit sia ancora in testa a main, che la CI di push sia conclusa con successo e che l'environment abbia le protezioni previste.
 
@@ -47,19 +47,19 @@ Solo quando vuoi rendere pubblici i file, avvia nuovamente **Package release** s
 
 Apri il run in attesa. Seleziona **Review deployments → pypi → Approve and deploy**. In caso di dubbi scegli **Reject**. Il job autorizzato scarica gli artefatti dallo stesso run e usa l'identità OIDC di GitHub Actions. Non inserire password o token PyPI in GitHub.
 
-Dopo il successo verifica [versione, provenienza e hash su PyPI](https://pypi.org/project/mia-jeeg/0.3.0/) e prova da una cartella vuota.
+Dopo il successo verifica [versione, provenienza e hash su PyPI](https://pypi.org/project/mia-jeeg/0.3.1/) e prova da una cartella vuota.
 
 ```bash
-uvx --refresh mia-jeeg@0.3.0 --version
-uvx mia-jeeg@0.3.0 setup mia
-uvx mia-jeeg@0.3.0 setup
+uvx --refresh mia-jeeg@0.3.1 --version
+uvx mia-jeeg@0.3.1 setup mia
+uvx mia-jeeg@0.3.1 setup
 ```
 
 Il secondo comando è un'anteprima. Il terzo apre la configurazione interattiva. Per una nuova versione aggiorna il numero e il changelog via PR. Se una pubblicazione è difettosa, valuta lo yank su PyPI e prepara una nuova versione. I nomi file già pubblicati non sono riutilizzabili.
 
 ## Prova facoltativa con TestPyPI
 
-Usa un [account TestPyPI](https://test.pypi.org/manage/account/publishing/) e un environment GitHub separato `testpypi`. Ripeti le regole del punto 2 e la configurazione del punto 3 con lo stesso nome di progetto e workflow e con environment `testpypi`. Scegli la destinazione `testpypi` in Actions. Questa operazione pubblica file accessibili pubblicamente sull'indice di prova. Per provare l'indice usa `UV_DEFAULT_INDEX=https://test.pypi.org/simple/ uvx --isolated mia-jeeg@0.3.0 --version`.
+Usa un [account TestPyPI](https://test.pypi.org/manage/account/publishing/) e un environment GitHub separato `testpypi`. Ripeti le regole del punto 2 e la configurazione del punto 3 con lo stesso nome di progetto e workflow e con environment `testpypi`. Scegli la destinazione `testpypi` in Actions. Questa operazione pubblica file accessibili pubblicamente sull'indice di prova. Per provare l'indice usa `UV_DEFAULT_INDEX=https://test.pypi.org/simple/ uvx --isolated mia-jeeg@0.3.1 --version`.
 
 ## Riferimenti
 
