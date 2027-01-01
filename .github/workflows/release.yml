@@ -79,8 +79,9 @@ jobs:
 
   guard:
     if: >-
-      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
-      github.repository == 'egmdev2-coder/mia-factory'
+      github.repository == 'egmdev2-coder/mia-factory' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 3
@@ -89,6 +90,7 @@ jobs:
       contents: read
     steps:
       - name: Require green main CI
+        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -97,18 +99,45 @@ jobs:
           test "$(gh api "$base/commits/main" --jq .sha)" = "$GITHUB_SHA"
           gh api "$base/actions/workflows/checks.yml/runs?event=push&head_sha=$GITHUB_SHA&branch=main" |
             jq -e '.workflow_runs[0].conclusion == "success"'
-      - name: Require reviewers and a single main branch rule
+      - name: Check publishing protections (advisory on PRs)
         env:
           GH_TOKEN: ${{ github.token }}
           DEST: ${{ inputs.destination == 'testpypi' && 'testpypi' || 'pypi' }}
         run: |
           set -euo pipefail
-          base="repos/$GITHUB_REPOSITORY"
-          echo "Checking Settings → Environments → $DEST (docs/PUBLISH.md)"
-          gh api "$base/environments/$DEST" |
-            jq -e 'any(.protection_rules[]; .type == "required_reviewers" and (.reviewers | length) > 0) and .deployment_branch_policy.custom_branch_policies == true'
-          gh api "$base/environments/$DEST/deployment-branch-policies" |
-            jq -e '.total_count == 1 and .branch_policies[0].name == "main" and (.branch_policies[0].type // "branch") == "branch"'
+          endpoint="repos/$GITHUB_REPOSITORY/environments/$DEST"
+          echo "### Settings → Environments → $DEST" >> "$GITHUB_STEP_SUMMARY"
+          failed=0
+          report() {
+            local level=error
+            if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then level=warning; fi
+            echo "::$level::$1"
+            echo "- ❌ $1" >> "$GITHUB_STEP_SUMMARY"
+            failed=1
+          }
+          ok() {
+            echo "OK · $1"
+            echo "- ✅ $1" >> "$GITHUB_STEP_SUMMARY"
+          }
+          if ! settings=$(gh api "$endpoint"); then
+            report "Controlla che esista l'environment $DEST e che Actions possa leggerlo."
+          else
+            if jq -e 'any(.protection_rules[]?; .type == "required_reviewers" and (.reviewers | length) > 0)' <<< "$settings" >/dev/null; then
+              ok 'Required reviewers'
+            else
+              report "In $DEST abilita Required reviewers, seleziona un account e premi Save protection rules."
+            fi
+            if ! jq -e '.deployment_branch_policy.custom_branch_policies == true' <<< "$settings" >/dev/null; then
+              report "In $DEST scegli Selected branches and tags e aggiungi la sola regola Branch main."
+            elif ! rules=$(gh api "$endpoint/deployment-branch-policies"); then
+              report "Impossibile leggere le regole dei branch di $DEST."
+            elif jq -e '.total_count == 1 and .branch_policies[0].name == "main" and (.branch_policies[0].type // "branch") == "branch"' <<< "$rules" >/dev/null; then
+              ok 'Selected branches and tags · Branch main'
+            else
+              report "In $DEST verifica che ci sia una sola regola di tipo Branch con nome main."
+            fi
+          fi
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then exit "$failed"; fi
 
   publish:
     if: >-

@@ -39,7 +39,7 @@ Conferma con **Add**. Il nome del pacchetto Python è `mia-jeeg`. Il repository 
 3. Verifica che **build** e **guard** siano verdi e **publish** sia saltato. Il primo esegue test, build, controllo archivi, installazione da indice locale e `twine check --strict`. Rende disponibili i digest SHA-256 e l'artefatto `python-dist` per sette giorni. Il secondo controlla commit, CI, presenza di reviewer e regola su main. Verifica a mano anche il login del reviewer e le opzioni del punto 2. La modalità verify non prova l'autenticazione a PyPI.
 4. Se guard fallisce, apri lo step rosso. Controlla che il commit sia ancora in testa a main, che la CI di push sia conclusa con successo e che l'environment abbia le protezioni previste.
 
-Le PR che modificano il pacchetto eseguono solo la build di questo workflow. Push e merge ordinari non inviano file a PyPI.
+Le PR che modificano il pacchetto eseguono la build. Per i branch interni guard segnala nel riepilogo eventuali protezioni mancanti su pypi, in sola lettura. Ogni avvio manuale le richiede e si ferma se mancano. Il job publish è escluso dalle PR. Push e merge ordinari non inviano file a PyPI.
 
 ## 5 · Pubblica con approvazione umana
 
