@@ -38,7 +38,9 @@ La distribuzione Python ora si chiama `mia-jeeg`. Il percorso di configurazione,
 
 Accedi con ciascun client sul Mac che deve usarlo. Avvia `claude`, `codex` e `agy` in una cartella vuota e completa gli accessi interattivi. Scegli i piani personali se disponibili, senza impostare fallback API. Non copiare le sessioni OAuth da un computer all'altro. Controlla quote e costi effettivi nel provider.
 
-Per GitHub privilegia un'identità limitata ai soli repository del pilota. Inizia con lettura di contenuti, issue, pull request e Actions. Non lasciare credenziali di amministrazione o produzione nell'ambiente dei worker. Se usi GitHub CLI in un account dedicato, controlla il perimetro di accesso anche lato GitHub.
+Per monitorare un’intera organizzazione usa la [GitHub App in sola lettura](ORGANIZATIONS.md). Puoi saltare il login gh sul controller dedicato alla sola osservazione.
+
+Per i target espliciti su GitHub privilegia un'identità limitata ai soli repository del pilota. Inizia con lettura di contenuti, issue, pull request e Actions. Non lasciare credenziali di amministrazione o produzione nell'ambiente dei worker. Se usi GitHub CLI in un account dedicato, controlla il perimetro di accesso anche lato GitHub.
 
 ```bash
 gh auth login --hostname github.com --web

@@ -49,6 +49,9 @@ def parser():
     s.add_argument("--json", action="store_true", help="Risultati strutturati")
     sub("catalog", "Agenti, skill e profili")
     sub("bind", "Registra un clone su questo nodo").add_argument("path")
+    s = sub("org", "Osserva i repository di una organizzazione tramite GitHub App")
+    s.add_argument("action", choices=["setup", "connect", "status", "disconnect"])
+    s.add_argument("name")
     s = sub("target", "Abilita una singola destinazione")
     s.add_argument("repo")
     s.add_argument("assignee")
@@ -121,6 +124,9 @@ def execute(a):
         require(a.interval >= 60 and 1024 <= a.port <= 65535, "Intervallo minimo 60s, porta 1024–65535")
         return web.serve(a.port, a.auto, a.interval, a.trace)
     with closing(f.database()) as db:
+        if a.cmd == "org":
+            from .org import manage
+            return manage(db, c, a.action, a.name)
         if a.cmd == "sync":
             failed = f.sync(db, c)
             require(not failed, "Sync incompleta: " + ", ".join(failed))
@@ -148,7 +154,7 @@ def main():
         a = parser().parse_args()
         if a.no_color:
             os.environ["NO_COLOR"] = "1"
-        track = a.cmd in {"access", "sync", "resolve", "pause", "resume", "target", "bind", "service", "serve"} or getattr(a, "apply", False)
+        track = a.cmd in {"access", "org", "sync", "resolve", "pause", "resume", "target", "bind", "service", "serve"} or getattr(a, "apply", False)
         track = track or (a.cmd == "doctor" and a.full and a.trace)
         scope = tracing.operation(a.cmd, a.trace) if track else nullcontext()
         with scope:

@@ -3,7 +3,7 @@ import json
 import sqlite3
 import time
 from subprocess import TimeoutExpired
-from . import github as gh
+from . import github as gh, org
 from .tracing import emit, span
 from .config import CAT, HOME, repo_id, require, run, target
 
@@ -12,6 +12,8 @@ def database(path=None):
     db = sqlite3.connect(path or HOME / "queue.sqlite", timeout=10)
     db.row_factory = sqlite3.Row
     db.executescript("""
+      CREATE TABLE IF NOT EXISTS inventory(org TEXT PRIMARY KEY, installation INTEGER, ts INTEGER,
+          data TEXT, error TEXT);
       CREATE TABLE IF NOT EXISTS snapshots(repo TEXT PRIMARY KEY, ts INTEGER, data TEXT, error TEXT);
       CREATE TABLE IF NOT EXISTS jobs(repo TEXT, n INTEGER, role TEXT, node TEXT, state TEXT,
           ts INTEGER, PRIMARY KEY(repo,n));
@@ -35,7 +37,7 @@ def switch(db, stop):
 
 
 def sync(db, c):
-    failures = []
+    failures = org.sync(db, c)
     for repo, t in c["targets"].items():
         try:
             with span("github.scan", target=repo_id(repo)):
@@ -63,7 +65,7 @@ def sync(db, c):
 
 
 def report(db, c):
-    repos = {}
+    organizations, repos = org.report(db, c)
     for repo in c["targets"]:
         row = db.execute("SELECT * FROM snapshots WHERE repo=?", (repo,)).fetchone()
         repos[repo] = (dict(**json.loads(row["data"]), ts=row["ts"], error=row["error"])
@@ -74,6 +76,7 @@ def report(db, c):
         if last and last["event"] == "deferred":
             info["deferred"] = dict(last)
     return dict(paused=paused(db), repos=repos, nodes=c["nodes"],
+                **({"organizations": organizations} if organizations else {}),
                 jobs=[dict(r) for r in db.execute("SELECT * FROM jobs ORDER BY ts DESC")
                       if r["repo"] in c["targets"]])
 
@@ -166,7 +169,7 @@ def tick(db, c):
     reserved = {(j["repo"], j["n"]) for j in snapshot["jobs"]}
     occupied = {j["repo"] for j in snapshot["jobs"] if j["state"] != "done"}
     candidates = sorted((not i["priority"], i["n"], repo)
-                        for repo, s in snapshot["repos"].items() for i in s["issues"]
+                        for repo, s in snapshot["repos"].items() if repo in c["targets"] for i in s["issues"]
                         if i["state"] == "ready" and (repo, i["n"]) not in reserved)
     for _, n, repo in candidates:
         if repo in occupied:

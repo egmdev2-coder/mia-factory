@@ -15,7 +15,7 @@ if set(folder.iterdir()) - {folder / ".gitignore"} != {wheel, source}:
     raise SystemExit("Expected one wheel and one sdist, in a clean directory")
 required = {"mia/" + name for name in (
     "__init__.py", "__main__.py", "cli.py", "access.py", "health.py", "ngrok.py", "proxy.py", "config.py", "factory.py", "bootstrap.py",
-    "github.py", "console.py", "tracing.py", "web.py", "catalog.json", "mcp.json",
+    "github.py", "org.py", "console.py", "tracing.py", "web.py", "catalog.json", "mcp.json",
     "index.html", "service.sh")}
 with zipfile.ZipFile(wheel) as z, tarfile.open(source) as t:
     wh = {i.filename for i in z.infolist() if not i.is_dir()}

@@ -42,7 +42,8 @@ def _run(*args, parse=False, timeout=45, env=None):
 
 
 def repo_id(repo):
-    require(re.fullmatch(r"[a-z0-9][a-z0-9-]{0,38}/[a-z0-9_][a-z0-9_.-]{0,99}", repo),
+    require(re.fullmatch(r"[a-z0-9][a-z0-9-]{0,38}/[a-z0-9_.-]{1,100}", repo)
+            and repo.split("/")[1] not in {".", ".."},
             "Usare owner/repo GitHub in minuscolo")
     return "mia-" + hashlib.sha256(repo.encode()).hexdigest()[:16]
 
@@ -71,6 +72,10 @@ def read():
     require(set(c["roles"]) <= CAT["roles"].keys(), "Ruolo sconosciuto")
     for role, node in c["routes"].items():
         require(role in CAT["roles"] and node in c["nodes"], "Routing non valido")
+    for org, spec in c.get("organizations", {}).items():
+        require(re.fullmatch(r"[a-z0-9][a-z0-9-]{0,38}", org) and isinstance(spec, dict)
+                and isinstance(spec.get("client"), str) and type(spec.get("installation")) is int,
+                "Configurazione organizzazione non valida")
     for repo, t in c["targets"].items():
         repo_id(repo)
         require(re.fullmatch(r"[a-zA-Z0-9-]{1,39}", t["assignee"]), "Assegnatario non valido")

@@ -33,7 +33,7 @@ async function refresh(){
  el('mode').textContent=d.paused?'In pausa':d.auto?'Invio automatico':'Solo monitoraggio'
  btn.disabled=false;btn.textContent=d.paused?'Riprendi invii':'Metti in pausa'
  btn.onclick=async()=>{btn.disabled=true;const res=await fetch(d.paused?'/resume':'/pause',{method:'POST',headers:{'X-MIA':'__KEY__'}});if(!res.ok)alert('Ricarica la pagina');refresh()}
- el('notice').textContent=repos.length?'Stato letto alle '+new Date().toLocaleTimeString():'Nessun repository abilitato. Usa mia target dal terminale di MIA.'
+ el('notice').textContent=repos.length?'Stato letto alle '+new Date().toLocaleTimeString():'Nessun repository visibile. Verifica mia org status oppure mia target.'
  for(const id of ['counts','fleet','repos'])el(id).replaceChildren()
  for(const [name,count] of [['Repository',repos.length],['Issue aperte',iss.length],['Bloccate',iss.filter(x=>x.state==='blocked').length],['CI fallite',repos.flatMap(([,r])=>r.runs||[]).filter(r=>r.status==='failure').length]]){
  const a=add(el('counts'),'article');add(a,'small',name);add(a,'strong',count)
@@ -44,9 +44,14 @@ async function refresh(){
  line(fleet,node.toUpperCase(),jobs.length+' / '+cap+' posti occupati')
  for(const j of jobs)line(fleet,j.repo+' #'+j.n+' · '+j.role,j.state,'https://github.com/'+j.repo+'/issues/'+j.n)
  }
+ for(const [name,o] of Object.entries(d.organizations||{})){
+ const p=add(el('fleet'),'article')
+ add(p,'h2',name+' · GitHub App')
+ add(p,'span',o.error?'Inventario non disponibile · '+o.error:o.monitored+' in osservazione · '+o.failures+' con errori',o.error||o.failures?'bad':'good')
+ }
  for(const [repo,r] of repos){
  const p=add(el('repos'),'article'),base='https://github.com/'+repo
- add(p,'h2',repo);add(p,'small',r.error?'Sincronizzazione incompleta · '+r.error:'Ultima sincronizzazione '+new Date(r.ts*1000).toLocaleString(),r.error?'bad':'')
+ add(p,'h2',repo+(r.monitor?' · osservazione':'')+(r.archived?' · archiviato':'')+(r.fork?' · fork':''));add(p,'small',r.error?'Sincronizzazione incompleta · '+r.error:'Ultima sincronizzazione '+new Date(r.ts*1000).toLocaleString(),r.error?'bad':'')
  if(r.deferred)line(p,'#'+r.deferred.n+' · '+r.deferred.note,'deferred')
  for(const i of r.issues||[])line(p,'#'+i.n+' '+i.title,d.jobs.find(j=>j.n===i.n&&j.repo===repo)?.state||i.state,base+'/issues/'+i.n)
  for(const n of r.pulls||[])line(p,'Pull request #'+n,'aperta',base+'/pull/'+n)

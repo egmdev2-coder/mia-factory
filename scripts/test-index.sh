@@ -27,5 +27,7 @@ uvx --isolated "$tool" setup mia --cli-only --apply
 "$tmp/bin/mia" --trace pause
 "$tmp/bin/mia" logs --json | grep -F '"pause.ok"'
 "$tmp/bin/mia" resume
+"$tmp/bin/mia" org setup sample | grep -F "organizations/sample/settings/apps/new"
+test -d "$MIA_HOME/github"
 test -z "$(ls -A)"
 echo "OK: index → uvx → persistent mia-jeeg==$version"
