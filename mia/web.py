@@ -1,0 +1,72 @@
+"""Loopback-only dashboard. Same-origin writes, no arbitrary command execution."""
+import json
+import secrets
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+from contextlib import closing
+from . import factory as f
+from .config import ROOT, read
+
+
+def server(port):
+    key = secrets.token_urlsafe(32)
+
+    class Handler(BaseHTTPRequestHandler):
+        def trusted(self):
+            return self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}"
+
+        def respond(self, data, mime="application/json"):
+            self.send_response(200)
+            self.send_header("Content-Type", mime + "; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; "
+                             "style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            if not self.trusted():
+                return self.send_error(403)
+            if self.path == "/":
+                self.respond((ROOT / "index.html").read_text().replace("__KEY__", key).encode(), "text/html")
+            elif self.path == "/state":
+                with closing(f.database()) as db:
+                    data = f.report(db, read())
+                    data["auto"] = getattr(self.server, "auto", False)
+                    self.respond(json.dumps(data).encode())
+            else:
+                self.send_error(404)
+
+        def do_POST(self):
+            if not self.trusted() or self.headers.get("Origin") != "http://" + self.headers["Host"] or not (
+                self.path in ("/pause", "/resume") and self.headers.get("X-MIA") == key
+            ):
+                return self.send_error(403)
+            with closing(f.database()) as db:
+                f.switch(db, self.path == "/pause")
+            self.respond(b"{}")
+
+    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+
+
+def serve(port, auto, interval):
+    import time
+    srv = server(port)
+    srv.auto = auto
+
+    def poll():
+        with closing(f.database()) as db:
+            while True:
+                try:
+                    c = read()
+                    (f.tick if auto else f.sync)(db, c)
+                except Exception as exc:
+                    print("Errore di polling:", type(exc).__name__, flush=True)
+                time.sleep(interval)
+
+    Thread(target=poll, daemon=True).start()
+    print(f"http://127.0.0.1:{srv.server_port} • auto={auto}", flush=True)
+    srv.serve_forever()
