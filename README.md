@@ -52,7 +52,7 @@ Il setup completo installa con uv la CLI persistente e prepara le CLI mancanti d
 
 Il setup completo esegue `mia doctor --full`. Puoi usare `mia service ao-install` per il servizio di Orchestrator su entrambi i Mac. Sul controller avvia `mia service monitor` oppure `mia serve` in primo piano. Usa un solo controller.
 
-Per accedere da Safari o da un altro browser senza tenere aperto SSH, segui [Web e mobile con login Google](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/WEB.md). L'attivazione è facoltativa e usa un connettore ngrok sull'M1. I comandi `mia access` richiedono la versione aggiornata. Chi usa la 0.3.0 può aggiornare il controller già in osservazione con il wizard.
+La dashboard funziona in locale senza servizi aggiuntivi. Per browser e telefono puoi scegliere un reverse proxy HTTPS già gestito oppure ngrok con login Google. Consulta [Web e mobile](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/WEB.md). Il wizard propone `local` come scelta iniziale. I comandi `mia access` richiedono la versione aggiornata. Chi usa la 0.3.0 può aggiornare il controller già in osservazione con il wizard.
 
 ```bash
 uvx --refresh --from git+https://github.com/egmdev2-coder/mia-factory.git mia access onboard

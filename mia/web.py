@@ -34,10 +34,14 @@ def server(port):
             self.wfile.write(data)
 
         def do_GET(self):
-            if not self.trusted():
+            origin = self.trusted()
+            if not origin:
                 return self.send_error(403)
             if self.path == "/":
-                self.respond((ROOT / "index.html").read_text().replace("__KEY__", key).encode(), "text/html")
+                gate = access.gateway() if origin.startswith("https://") else None
+                logout = '<a href="/ngrok/logout">Esci da ngrok</a>' if gate and gate["provider"] == "ngrok" else ""
+                html = (ROOT / "index.html").read_text().replace("__KEY__", key).replace("<!--LOGOUT-->", logout)
+                self.respond(html.encode(), "text/html")
             elif self.path == "/state":
                 with closing(f.database()) as db:
                     data = f.report(db, read())

@@ -28,8 +28,10 @@ def parser():
     s.add_argument("--profile", default="data-platform", choices=CAT["profiles"])
     s.add_argument("--apply", action="store_true", help="Installa e inizializza il nodo")
     s.add_argument("--cli-only", action="store_true", help="Solo CLI persistente e configurazione")
-    sub("access", "HTTPS e login Google tramite ngrok").add_argument(
-        "action", choices=["onboard", "setup", "start", "status", "stop"])
+    from .access import PROVIDERS
+    s = sub("access", "Accesso locale o remoto alla dashboard")
+    s.add_argument("action", choices=["providers", "onboard", "setup", "start", "status", "stop"])
+    s.add_argument("--provider", choices=PROVIDERS, help="Disponibile per setup e onboard")
     sub("configure", "Configurazione interattiva di repository, capacità e modelli")
     s = sub("logs", "Leggi il registro locale e filtra per trace")
     s.add_argument("-n", "--limit", type=int, default=30)
@@ -81,7 +83,7 @@ def execute(a):
         return
     if a.cmd == "access":
         from .access import access
-        return access(a.action)
+        return access(a.action, a.provider)
     if a.cmd == "configure":
         from .console import configure
         return configure(a.trace)

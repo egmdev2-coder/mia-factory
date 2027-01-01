@@ -94,7 +94,7 @@ mia sync
 mia serve
 ```
 
-Apri [127.0.0.1:8765](http://127.0.0.1:8765). Da un altro Mac, con accesso SSH privato già configurato, usa `ssh -N -L 8765:127.0.0.1:8765 UTENTE@HOST_MIA` e apri lo stesso indirizzo locale. Per un accesso HTTPS protetto da login Google senza client sul telefono usa la [procedura dedicata](WEB.md). Evita di esporre direttamente la porta 8765. Se hai già avviato `mia service monitor`, ometti `mia serve`.
+Apri [127.0.0.1:8765](http://127.0.0.1:8765). Da un altro Mac, con accesso SSH privato già configurato, usa `ssh -N -L 8765:127.0.0.1:8765 UTENTE@HOST_MIA` e apri lo stesso indirizzo locale. Per scegliere tra accesso locale, proxy HTTPS esistente o ngrok con login Google usa la [procedura dedicata](WEB.md). Evita di esporre direttamente la porta 8765. Se hai già avviato `mia service monitor`, ometti `mia serve`.
 
 ## 5 · Collaudo prima dell'autonomia
 

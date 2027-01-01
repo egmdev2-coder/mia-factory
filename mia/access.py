@@ -1,44 +1,23 @@
-"""Opt-in ngrok gateway for the dashboard only. Credentials stay off argv and Git."""
-import getpass
-import warnings
-import http.client
+"""Dashboard ingress. Local by default, one explicit remote provider at a time."""
 import json
 import os
-from pathlib import Path
-import platform
-import plistlib
 import re
 import secrets
 import shutil
 import subprocess
 import tempfile
-import time
-from urllib.parse import urlsplit
 
 from . import config as cfg, health
 
-LABEL = "local.mia.ngrok"
+PROVIDERS = {"local": "solo questo Mac", "proxy": "proxy HTTPS autenticato già gestito",
+             "ngrok": "dominio ngrok e login Google"}
+DNS = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
 HEADER = "X-Mia-Gateway"
-DOMAIN = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.ngrok-free\.(?:dev|app)")
 EMAIL = re.compile(r"[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}")
 
 
 def folder():
     return cfg.HOME / "access"
-
-
-def policy(email, proof):
-    cfg.require(EMAIL.fullmatch(email), "Indirizzo Google non valido")
-    identity = "actions.ngrok.oauth.identity.email"
-    return {"on_http_request": [
-        {"actions": [{"type": "oauth", "config": {"provider": "google"}}]},
-        {"expressions": [f"{identity} != '{email}'"],
-         "actions": [{"type": "deny", "config": {"status_code": 403}}]},
-        {"expressions": [f"{identity} == '{email}'"], "actions": [
-            {"type": "remove-headers", "config": {"headers": [HEADER.lower()]}},
-            {"type": "add-headers", "config": {"headers": {HEADER.lower(): proof}}},
-        ]},
-    ]}
 
 
 def write(path, data):
@@ -54,7 +33,9 @@ def gateway():
         if path.stat().st_mode & 0o077:
             return None
         doc = json.loads(path.read_text())
-        if DOMAIN.fullmatch(doc["host"]) and re.fullmatch(r"[a-f0-9]{64}", doc["proof"]):
+        if (doc["provider"] in ("ngrok", "proxy") and DNS.fullmatch(doc["host"])
+                and re.fullmatch(r"[a-f0-9]{64}", doc["proof"])
+                and (doc["provider"] != "proxy" or EMAIL.fullmatch(doc["email"]))):
             return doc
     except (OSError, ValueError, TypeError, KeyError):
         pass
@@ -66,11 +47,15 @@ def origin(headers, port):
     if len(headers.get_all("Host", [])) != 1:
         return None
     if host == f"127.0.0.1:{port}":
-        if any(h in headers for h in (HEADER, "Forwarded", "X-Forwarded-For", "X-Forwarded-Host",
+        if any(h in headers for h in (HEADER, "X-Mia-User", "Forwarded", "X-Forwarded-For", "X-Forwarded-Host",
                                       "X-Forwarded-Proto")):
             return None
         return "http://" + host
     gate = gateway()
+    if gate and gate["provider"] == "proxy":
+        if (headers.get_all("X-Mia-User", []) != [gate["email"]]
+                or headers.get_all("X-Forwarded-Proto", []) != ["https"]):
+            return None
     proofs = headers.get_all(HEADER, [])
     if (gate and host == gate["host"] and len(proofs) == 1 and proofs[0].isascii()
             and secrets.compare_digest(proofs[0], gate["proof"])):
@@ -78,52 +63,7 @@ def origin(headers, port):
     return None
 
 
-def configure():
-    from .console import ask, banner, prompt_ready
-    prompt_ready()
-    banner("WEB ACCESS / GOOGLE")
-    print("  Solo dashboard. Il traffico HTTPS termina presso ngrok.")
-    print("  Usa il dominio assegnato in https://dashboard.ngrok.com/domains")
-    host = ask("Dominio ngrok-free.dev o ngrok-free.app", valid=lambda x:
-               DOMAIN.fullmatch(x.lower().removeprefix("https://").rstrip("/")))
-    host = host.lower().removeprefix("https://").rstrip("/")
-    email = ask("Unico indirizzo Google ammesso", valid=lambda x: EMAIL.fullmatch(x.lower())).lower()
-    print("  https://" + host + "  ·  " + email)
-    print("  Authtoken salvato in un file privato 0600. Nessuna apertura fino a mia access start.")
-    if ask("Digita SALVA per proseguire", "annulla") != "SALVA":
-        return "Annullato"
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", getpass.GetPassWarning)
-        try:
-            token = getpass.getpass("  Authtoken ngrok (nascosto) › ").strip()
-        except getpass.GetPassWarning:
-            raise ValueError("Usa un terminale che supporti input nascosto.") from None
-    cfg.require(re.fullmatch(r"[a-zA-Z0-9_.-]{15,256}", token), "Authtoken non valido")
-    root = folder()
-    root.mkdir(mode=0o700, exist_ok=True)
-    cfg.require(not root.is_symlink() and not root.stat().st_mode & 0o077, "Controlla i permessi di access/")
-    agent = {"version": "3", "agent": {"authtoken": token, "web_addr": False}}
-    write(root / "agent.yml", json.dumps(agent).encode())
-    write(root / "settings.json", json.dumps(dict(host=host, email=email)).encode())
-    return "Configurazione locale salvata. Avvia con mia access start."
-
-
-def probe(host):
-    """No credentials, no redirects. A login challenge is necessary but not sufficient."""
-    con = http.client.HTTPSConnection(host, timeout=6)
-    try:
-        con.request("GET", "/state", headers={"ngrok-skip-browser-warning": "1"})
-        response = con.getresponse()
-        dest = urlsplit(response.getheader("Location", ""))
-        return (response.status in (301, 302, 303, 307, 308) and dest.scheme == "https"
-                and dest.hostname in ("idp.ngrok.com", "accounts.google.com"))
-    except (OSError, ValueError, http.client.HTTPException):
-        return False
-    finally:
-        con.close()
-
-
-def onboard():
+def onboard(provider):
     """Upgrade an existing monitor from a pinned uvx source. Never switch an auto controller."""
     from . import bootstrap
     from .console import ask, banner, prompt_ready
@@ -136,7 +76,7 @@ def onboard():
     cfg.require(health.capture("/bin/launchctl", "print", f"gui/{os.getuid()}/local.mia.factory") is not None,
                 "Serve il servizio MIA gestito da launchd.")
     plan = bootstrap.setup("mia", config["profile"], cli_only=True)
-    missing = not shutil.which("ngrok")
+    missing = provider == "ngrok" and not shutil.which("ngrok")
     if missing:
         cfg.require(health.brew_access(), "Controlla i permessi di Homebrew.")
         print("  Installa il cask ngrok tramite Homebrew.")
@@ -150,7 +90,9 @@ def onboard():
     cli = result["bin"]
     cfg.require(health.dashboard_mode() == "monitor", "Modalità cambiata. Verifica il controller.")
     subprocess.run([cli, "service", "monitor"], check=True)
-    saved = configure()
+    saved = access("setup", provider)
+    if provider == "proxy":
+        return saved
     if saved == "Annullato":
         return "Mac aggiornato. Accesso remoto non configurato."
     if ask("Digita ATTIVA per avviare ngrok con login Google", "annulla") != "ATTIVA":
@@ -158,62 +100,43 @@ def onboard():
     return access("start")
 
 
-def access(action):
-    cfg.require(platform.system() == "Darwin" and os.getuid() != 0, "Serve macOS senza sudo")
-    domain = f"gui/{os.getuid()}"
-    job = domain + "/" + LABEL
-    plist = Path.home() / "Library/LaunchAgents" / (LABEL + ".plist")
+def access(action, provider=None):
+    if action == "providers":
+        return PROVIDERS
     root = folder()
-    enabled = root / "enabled.json"
-    loaded = health.capture("/bin/launchctl", "print", job) is not None
-    if action == "stop":
-        enabled.unlink(missing_ok=True)
-        if loaded:
-            subprocess.run(["/bin/launchctl", "bootout", job], check=True)
-        plist.unlink(missing_ok=True)
-        (root / "policy.json").unlink(missing_ok=True)
-        return "Ingresso remoto disabilitato. La configurazione privata è conservata."
-    cfg.require(cfg.read()["node"] == "mia", "Attiva l'accesso web sul controller MIA.")
-    if action == "status":
+    settings = root / "settings.json"
+    if action in ("setup", "onboard"):
+        from .console import menu, prompt_ready
+        prompt_ready()
+        cfg.require(not (root / "enabled.json").exists(), "Prima disabilita con mia access stop.")
+        provider = provider or menu("Accesso dashboard", PROVIDERS, "local")
+        if provider == "local":
+            if settings.exists():
+                from .console import ask
+                if ask("Digita LOCALE per deselezionare il provider configurato", "annulla") != "LOCALE":
+                    return "Annullato"
+                settings.unlink()
+            return "Dashboard locale. Nessun servizio esterno attivato."
+        cfg.require(cfg.read()["node"] == "mia", "Configura il controller MIA.")
+        if action == "onboard":
+            return onboard(provider)
+    else:
+        cfg.require(provider is None, "Scegli il provider con setup oppure onboard.")
         gate = gateway()
-        return dict(loaded=loaded, enabled=bool(gate), url="https://" + gate["host"] if gate else None,
-                    login_redirect=bool(gate and loaded and probe(gate["host"])))
-    cfg.require(not loaded and not enabled.exists() and not plist.exists(),
-                "Configurazione attiva. Controlla mia access status, poi mia access stop prima di modificarla.")
-    if action == "onboard":
-        return onboard()
-    if action == "setup":
-        return configure()
-    cfg.require(action == "start" and health.gui(), "Accedi al desktop macOS di questo utente.")
-    exe = shutil.which("ngrok")
-    cfg.require(exe, "Installa ngrok con brew install --cask ngrok.")
-    cfg.require(health.dashboard_mode(require_access=True) in ("monitor", "auto"),
-                "Avvia la dashboard aggiornata con mia service monitor.")
-    agent = root / "agent.yml"
-    cfg.require(agent.is_file() and not agent.stat().st_mode & 0o077, "Esegui mia access setup.")
-    settings = json.loads((root / "settings.json").read_text())
-    host = settings["host"]
-    cfg.require(DOMAIN.fullmatch(host), "Dominio non valido.")
-    proof = secrets.token_hex(32)
-    policy_file = root / "policy.json"
-    write(policy_file, json.dumps(policy(settings["email"], proof)).encode())
-    cfg.require(health.capture(exe, "config", "check", "--config", str(agent)) is not None,
-                "Configurazione ngrok non valida. Controlla la versione e ripeti mia access setup.")
-    args = [exe, "http", health.DASHBOARD, "--url", "https://" + host, "--config", str(agent),
-            "--traffic-policy-file", str(policy_file), "--inspect=false"]
-    plist.parent.mkdir(parents=True, exist_ok=True)
-    write(plist, plistlib.dumps(dict(Label=LABEL, ProgramArguments=args, RunAtLoad=True,
-                                    KeepAlive=True, ThrottleInterval=30)))
-    try:
-        subprocess.run(["/bin/launchctl", "bootstrap", domain, str(plist)], check=True)
-        for _ in range(5):
-            time.sleep(2)
-            if probe(host):
-                write(enabled, json.dumps(dict(host=host, proof=proof)).encode())
-                return "Login Google richiesto. Verifica in una finestra privata https://" + host
-        raise RuntimeError("Login ngrok non confermato. Verifica dominio, authtoken, piano e connessione.")
-    except BaseException:
-        enabled.unlink(missing_ok=True)
-        health.capture("/bin/launchctl", "bootout", job)
-        plist.unlink(missing_ok=True)
-        raise
+        if action == "stop":
+            (root / "enabled.json").unlink(missing_ok=True)
+        provider = (gate["provider"] if gate else
+                    json.loads(settings.read_text())["provider"] if settings.exists() else "local")
+        if provider == "local":
+            cfg.require(action in ("status", "stop"), "Scegli prima un provider con mia access setup.")
+            return dict(provider="local", enabled=False)
+        if action != "stop":
+            cfg.require(cfg.read()["node"] == "mia", "Serve il controller MIA.")
+    if provider == "ngrok":
+        from . import ngrok as connector
+    elif provider == "proxy":
+        from . import proxy as connector
+    else:
+        raise ValueError("Provider sconosciuto")
+    result = connector.access(action)
+    return dict(result, provider=provider) if action == "status" else result

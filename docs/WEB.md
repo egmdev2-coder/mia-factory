@@ -2,7 +2,38 @@
 
 Con il controller in osservazione puoi vedere coda, incarichi, PR e CI. Pausa e ripresa controllano i nuovi invii. La modalità automatica resta una scelta locale esplicita. Le sessioni attive si gestiscono da AO e i rilasci passano per GitHub.
 
-## Prima attivazione da 0.3.0
+## Scegli come accedere
+
+MIA parte in locale. Non serve un account esterno per installare o usare la factory. Esegui `mia access providers` per vedere le opzioni e `mia access setup` per scegliere nel terminale. Le integrazioni sono alternative e sono caricate solo se selezionate.
+
+| Provider | Uso | Autenticazione |
+| --- | --- | --- |
+| `local` | Solo loopback, scelta iniziale | Sessione e isolamento del Mac |
+| `proxy` | Reverse proxy HTTPS già gestito, con dominio proprio | Gestita dal proxy, con identità verificata e chiave condivisa |
+| `ngrok` | URL fornito dal servizio, connettore sul Mac | Google OAuth e indirizzo autorizzato |
+
+Solo `mia access start` o la conferma esplicita di attivazione aprono l'ingresso remoto. Prima di cambiare provider esegui `mia access stop`. L'attivazione si applica al solo controller e non cambia i permessi di AO, GitHub o degli agenti. Se usi già la versione 0.3.1 puoi scegliere direttamente `mia access setup --provider NOME`. Se usi la 0.3.0 usa il comando di aggiornamento qui sotto sostituendo il nome del provider.
+
+## Proxy HTTPS esterno
+
+Per usare un reverse proxy esistente esegui `mia access setup --provider proxy` sul controller. Specifica solo il nome DNS in minuscolo, ad esempio `mia.example.org`, e una singola email consentita. Dopo `SALVA` MIA crea una chiave casuale in `$MIA_HOME/access/proxy.key`. Ogni nuova configurazione la sostituisce. Nessun software del proxy viene installato o modificato.
+
+Configura il proxy sullo stesso Mac. Imposta HTTPS sulla porta 443 e richiedi autenticazione e autorizzazione su tutti i percorsi e metodi prima di inoltrare. Ricava l'indirizzo verificato dal provider di identità. Rifiuta il traffico anonimo o non autorizzato. Escludi cache e log delle credenziali.
+
+Il proxy deve inoltrare verso `http://127.0.0.1:8765` e sovrascrivere gli header seguenti, ignorando quelli omonimi inviati dal browser.
+
+| Header | Valore dal proxy |
+| --- | --- |
+| `Host` | Nome DNS pubblico esatto senza porta. Mai riscrivere su 127.0.0.1 |
+| `X-Forwarded-Proto` | `https` |
+| `X-Mia-User` | Email verificata dalla sessione autenticata in minuscolo |
+| `X-Mia-Gateway` | Contenuto del file privato proxy.key, senza newline |
+
+Conserva `Origin` e `X-MIA` della pagina. Non passare cookie e token del provider a MIA. Vietare il passaggio diretto a monte di header ricevuti dal client è essenziale. Se il proxy non può applicare queste regole, mantieni il profilo locale.
+
+Dopo aver verificato il login sul proxy, esegui `mia access start`. Con una finestra privata controlla il blocco prima dell'autenticazione e con identità diversa, poi verifica lettura e pausa con l'identità ammessa. `mia access status` riporta lo stato locale, senza certificare la configurazione esterna. `mia access stop` revoca l'ingresso in MIA. Il proxy si arresta separatamente dal proprio gestore.
+
+## ngrok · Prima attivazione da 0.3.0
 
 Usa un Mac dedicato con FileVault e una sessione grafica attiva. Controlla che l'utente di MIA possa installare cask Homebrew e che il LaunchAgent della dashboard sia già in osservazione. Conserva una copia privata dello stato. Verifica che il trattamento delle informazioni dei repository da parte di ngrok sia autorizzato.
 
@@ -11,7 +42,7 @@ Usa un Mac dedicato con FileVault e una sessione grafica attiva. Controlla che l
 3. Sul controller esegui il comando seguente. Per replicare una revisione verificata aggiungi `@SHA` subito dopo `.git`.
 
 ```bash
-uvx --refresh --from git+https://github.com/egmdev2-coder/mia-factory.git mia access onboard
+uvx --refresh --from git+https://github.com/egmdev2-coder/mia-factory.git mia access onboard --provider ngrok
 ```
 
 Il comando richiede un controller già installato, con la dashboard su 8765 e `auto=false`. Se manca il servizio MIA, avvia prima `mia service monitor` dopo aver verificato che nessun altro controller sia in esecuzione. Il comando si ferma se trova invio automatico attivo.
@@ -27,11 +58,11 @@ Il comando richiede un controller già installato, con la dashboard su 8765 e `a
 3. Con l'account abilitato verifica lo stato. Nel pilota senza job prova pausa e ripresa. Su iPhone usa Condividi → Aggiungi alla schermata Home. Il collegamento Esci termina la sessione ngrok, mentre Google può mantenere la propria sessione nel browser.
 4. Chiudi la connessione SSH e riprova dal telefono. Dopo un riavvio è necessario il login macOS. Se il Mac dorme o perde rete la dashboard diventa irraggiungibile.
 
-## Gestione successiva
+## ngrok · Gestione successiva
 
 | Comando | Effetto |
 | --- | --- |
-| `mia access setup` | Configura dominio, email e authtoken senza attivare il connettore |
+| `mia access setup --provider ngrok` | Configura dominio, email e authtoken senza attivare il connettore |
 | `mia access start` | Attiva il servizio per la dashboard già aggiornata |
 | `mia access status` | Verifica servizio e redirect anonimo |
 | `mia access stop` | Revoca l'ingresso nella dashboard e rimuove il servizio ngrok dedicato. Conserva le impostazioni per un futuro avvio |
