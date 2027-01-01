@@ -35,6 +35,8 @@ if db.is_file():
             with writer:
                 writer.execute("INSERT OR REPLACE INTO switches VALUES('pause',1)")
                 writer.execute("DELETE FROM snapshots")
+                if writer.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='inventory'").fetchone():
+                    writer.execute("DELETE FROM inventory")
 (dst / "config.json").write_text(json.dumps(cfg, indent=2))
 if args.command == "export":
     (dst / "format").write_text("mia-v1")

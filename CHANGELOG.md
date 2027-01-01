@@ -1,5 +1,11 @@
 # Cronologia delle modifiche
 
+## 0.3.2 · Monitoraggio delle organizzazioni
+
+- GitHub App dedicata in lettura e inventario automatico con `mia org setup|connect|status|disconnect`.
+- Supporto per repository come `.github`, archiviati e fork. Dashboard con indicatori di osservazione ed errori parziali.
+- La scoperta non abilita incarichi. I target espliciti conservano le proprie regole. [Guida e migrazione](docs/ORGANIZATIONS.md).
+
 ## 0.3.1 · Diagnostica e accesso web
 
 - Controlli del nodo durante il setup completo e con `mia doctor --full`.

@@ -108,9 +108,19 @@ def report():
     for tool in ("git", "uv", "gh", "claude", "codex", "agy"):
         release = version(tool) if shutil.which(tool) else None
         add(tool, release, release or f"Verifica {tool} --version e il PATH.")
-    auth = bool(capture("gh", "api", "--hostname", "github.com", "user", "--jq", ".login"))
-    add("github", auth, "Login attivo, verifica i permessi sui target" if auth else
-        "Controlla gh auth status e la connessione a GitHub.")
+    try:
+        config = cfg.read()
+    except (OSError, KeyError, TypeError, ValueError):
+        config = {}
+    if config.get("organizations"):
+        from .org import key_path
+        keys = all(key_path(name).is_file() for name in config["organizations"])
+        add("github-app", keys, "Verifica la sincronizzazione con mia org status NOME" if keys else
+            "Verifica le chiavi della GitHub App sul controller.")
+    if not config.get("organizations") or config.get("targets"):
+        auth = bool(capture("gh", "api", "--hostname", "github.com", "user", "--jq", ".login"))
+        add("github", auth, "Login attivo, verifica i permessi sui target" if auth else
+            "Controlla gh auth status e la connessione a GitHub.")
     build = ao_build("ao")
     add("ao", build, " ".join(build) if build else "Verifica ao --version.")
     state = ao_state() if build else {}
@@ -126,10 +136,7 @@ def report():
         add("ao-daemon", ready, "Pronto" if ready else "Verifica ao service status.")
     else:
         add("ao-service", False, "Stato non disponibile. Verifica ao service status --json.")
-    try:
-        node = cfg.read()["node"]
-    except (OSError, KeyError, TypeError, ValueError):
-        node = None
+    node = config.get("node")
     add("config", node, node or "Controlla MIA_HOME o ripeti il setup.")
     if node == "mia":
         mode = dashboard_mode()

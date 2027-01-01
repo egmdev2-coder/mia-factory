@@ -43,5 +43,10 @@ setImmediate(async () => {
   await nodes.switch.onclick();
   await new Promise(resolve => setImmediate(resolve));
   check.equal(nodes.mode.textContent, "Solo monitoraggio");
+  state.organizations = {example:{monitored:1, failures:0}};
+  Object.assign(state.repos["example/repo"], {monitor:true, archived:true});
+  await nodes.refresh.onclick();
+  check.match(nodes.repos.children[0].children[0].textContent, /osservazione · archiviato/);
+  check.match(nodes.fleet.children[1].children[1].textContent, /1 in osservazione/);
   console.log("Dashboard renderer OK");
 });

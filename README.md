@@ -8,7 +8,7 @@
 
 MIA seleziona le issue assegnate e pronte, controlla le dipendenze e avvia sessioni di [Agent Orchestrator](https://orchestrator.inc/) sul nodo previsto. Ogni sessione riceve ruolo, skill e istruzioni di verifica. Da terminale o browser puoi seguire la coda e sospendere i nuovi invii. GitHub gestisce PR, controlli, merge e rilasci.
 
-**0.3.1 · pilota su GitHub.** Avvio in osservazione. Il setup non abilita connessioni remote, login, spese API o invio automatico. I client AI usano i rispettivi account e limiti.
+**0.3.2 · pilota su GitHub.** Avvio in osservazione. Il setup non abilita connessioni remote, login, spese API o invio automatico. I client AI usano i rispettivi account e limiti.
 
 [Setup guidato](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/SETUP.md) · [Console e log](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/CONSOLE.md) · [Agenti e MCP](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/AGENTS.md) · [Operazioni](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/OPERATIONS.md) · [Pubblicazione](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/PUBLISH.md)
 
@@ -47,6 +47,10 @@ uvx --from "$SRC" mia setup jeeg --cli-only
 ```
 
 Il setup completo installa con uv la CLI persistente e prepara le CLI mancanti di AO, GitHub, Claude Code, Codex e Antigravity. Per aggiornare in modo controllato conserva un backup e ripeti il setup con la nuova revisione. Un profilo esistente viene conservato.
+
+### Monitoraggio di tutti i repository di un’organizzazione
+
+Dalla versione 0.3.2 sul controller usa `mia org setup NOME` per preparare una GitHub App privata in lettura. Dopo l’installazione su tutti i repository, `mia org connect NOME` attiva l’inventario dinamico. La dashboard segue anche i repository futuri. Solo i target espliciti possono ricevere incarichi. Per il solo monitoraggio puoi saltare login gh, cloni e binding AO. [Configurazione e aggiornamento dalla 0.3.1](https://github.com/egmdev2-coder/mia-factory/blob/main/docs/ORGANIZATIONS.md).
 
 ### Dalla versione 0.3.1 su GitHub
 

@@ -27,17 +27,18 @@ def clear(repo, num):
     return all(b.get("state") == "closed" for b in blockers)
 
 
-def scan(repo, t):
+def scan(repo, t, read=None):
+    read = read or api
     base = "repos/" + repo
-    issues = api(base + "/issues?state=open&per_page=100", True)
-    runs = api(base + "/actions/runs?per_page=15")["workflow_runs"]
+    issues = read(base + "/issues?state=open&per_page=100", True)
+    runs = read(base + "/actions/runs?per_page=15")["workflow_runs"]
     rows, pulls = [], []
     for i in issues:
         n = int(i["number"])
         if "pull_request" in i:
             pulls.append(n)
             continue
-        role = eligible(t, i)
+        role = eligible(t, i) if t else None
         state = "backlog"
         if role:
             state = "ready" if clear(repo, n) else "blocked"
