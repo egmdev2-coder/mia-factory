@@ -13,6 +13,13 @@ def parser():
     commands = p.add_subparsers(dest="cmd", required=True)
     def sub(name, help_text):
         return commands.add_parser(name, help=help_text)
+    s = sub("setup", "Prepara il nodo da uvx. Senza --apply mostra solo il piano")
+    s.add_argument("node", choices=["mia", "jeeg"])
+    s.add_argument("--profile", default="data-platform", choices=CAT["profiles"])
+    s.add_argument("--apply", action="store_true", help="Installa e inizializza il nodo")
+    s.add_argument("--cli-only", action="store_true", help="Solo CLI persistente e configurazione")
+    s = sub("service", "Gestisci il LaunchAgent di MIA su macOS")
+    s.add_argument("action", choices=["monitor", "auto", "status", "stop"])
     s = sub("init", "Crea configurazione privata")
     s.add_argument("node", choices=["mia", "jeeg"])
     s.add_argument("--profile", default="data-platform", choices=CAT["profiles"])
@@ -46,6 +53,12 @@ def parser():
 
 
 def execute(a):
+    if a.cmd == "setup":
+        from .bootstrap import setup
+        return setup(a.node, a.profile, a.apply, a.cli_only)
+    if a.cmd == "service":
+        from .bootstrap import service
+        return service(a.action)
     if a.cmd == "init":
         init(a.node, a.profile)
         return str(HOME)
@@ -93,6 +106,8 @@ def main():
         result = execute(parser().parse_args())
         if result is not None:
             print(result if isinstance(result, str) else json.dumps(result, indent=2, ensure_ascii=False))
+    except subprocess.CalledProcessError as e:
+        raise SystemExit(f"MIA: {e.cmd[0]} terminato con codice {e.returncode}") from None
     except subprocess.TimeoutExpired as e:
         raise SystemExit(f"Timeout {e.cmd[0]}. Prima di riprovare controlla mia status.") from None
     except (ValueError, KeyError, OSError, RuntimeError, f.sqlite3.Error) as e:

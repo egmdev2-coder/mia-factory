@@ -1,0 +1,90 @@
+"""Install the exact source selected by uvx, even from an empty directory."""
+import json
+import os
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from importlib.metadata import distribution
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+from . import config as cfg
+
+AO_VERSION = "0.16.3"
+
+
+def source():
+    dist = distribution("mia-factory")
+    info = json.loads(dist.read_text("direct_url.json") or "{}")
+    url = info.get("url", "")
+    parsed = urlsplit(url)
+    vcs = info.get("vcs_info", {})
+    if vcs.get("vcs") == "git":
+        sha = vcs["commit_id"]
+        cfg.require(re.fullmatch(r"[a-f0-9]{40}", sha) and parsed.scheme in {"https", "file"}
+                    and not (parsed.username or parsed.password or parsed.query or parsed.fragment),
+                    "Origine Git non supportata. Usa un URL HTTPS senza credenziali.")
+        return f"git+{url}@{sha}"
+    if parsed.scheme == "file" and not parsed.netloc:
+        path = Path(unquote(parsed.path))
+        cfg.require(path.is_absolute() and path.exists(), "Origine locale non disponibile")
+        return str(path)
+    raise ValueError("Avvia con uvx --from git+https://github.com/egmdev2-coder/mia-factory.git mia setup …")
+
+
+def install_dependencies():
+    cfg.require(platform.system() == "Darwin" and platform.machine() == "arm64",
+                "Il setup completo richiede macOS Apple Silicon. Per la CLI usa --cli-only.")
+    cfg.require(os.getuid() != 0, "Esegui il setup senza sudo")
+    cfg.require(shutil.which("brew"), "Installa Homebrew da https://brew.sh")
+    subprocess.run(["git", "--version"], check=True)
+    for binary, package in (("gh", ["gh"]), ("claude", ["--cask", "claude-code"]),
+                            ("codex", ["--cask", "codex"])):
+        if not shutil.which(binary):
+            subprocess.run(["brew", "install", *package], check=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, url, shell, opts in (
+            ("agy", "https://antigravity.google/cli/install.sh", "bash", []),
+            ("ao", "https://orchestrator.inc/cli/install.sh", "sh", ["--version", AO_VERSION]),
+        ):
+            if not shutil.which(name):
+                path = Path(tmp) / (name + ".sh")
+                subprocess.run(["curl", "--proto", "=https", "--proto-redir", "=https",
+                                "-fsSL", url, "-o", str(path)], check=True)
+                subprocess.run([shell, str(path), *opts], check=True)
+
+
+def setup(node, profile, apply=False, cli_only=False):
+    origin = source()
+    plan = {"node": node, "profile": profile, "source": origin, "state": str(cfg.HOME),
+            "tools": ["mia", "mia-factory"] if cli_only else
+                     ["gh", "claude", "codex", "agy", f"ao {AO_VERSION} se assente", "mia", "mia-factory"],
+            "automatic_dispatch": False, "remote_access_enabled_by_setup": False}
+    if not apply:
+        return {**plan, "mode": "preview", "next": "Aggiungi --apply per installare"}
+    if (cfg.HOME / "config.json").exists():
+        c = cfg.read()
+        cfg.require((c["node"], c["profile"]) == (node, profile),
+                    "Nodo o profilo diverso. Usa un altro MIA_HOME.")
+    os.environ["PATH"] = f"{Path.home()}/.local/bin:/opt/homebrew/bin:/usr/local/bin:" + os.environ["PATH"]
+    cfg.require(shutil.which("uv"), "Installa uv e rendilo disponibile nel PATH")
+    if not cli_only:
+        install_dependencies()
+    version = f"{sys.version_info.major}.{sys.version_info.minor}" if cli_only else "3.12"
+    subprocess.run(["uv", "tool", "install", "--python", version, "--reinstall", origin], check=True)
+    bindir = Path(subprocess.check_output(["uv", "tool", "dir", "--bin"], text=True).strip())
+    cli = str(bindir / "mia")
+    subprocess.run([cli, "init", node, "--profile", profile], check=True)
+    subprocess.run([cli, "doctor"], check=True)
+    return {**plan, "mode": "installed", "bin": cli,
+            "next": "Controlla PATH, accessi provider e pairing AO. Vedi docs/SETUP.md"}
+
+
+def service(action):
+    cfg.require(platform.system() == "Darwin", "Il servizio launchd richiede macOS")
+    if action in ("monitor", "auto"):
+        cfg.require(cfg.read()["node"] == "mia", "Solo MIA può avviare il controller")
+    subprocess.run(["/bin/bash", str(cfg.ROOT / "service.sh"), action], check=True)

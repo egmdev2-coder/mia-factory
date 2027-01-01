@@ -42,14 +42,14 @@ mia resolve owner/repo 42 requeue --note 'Verificare il caso limite documentato 
 
 ## Esecuzione continuativa
 
-`mia serve` avvia monitoraggio e dashboard. `mia serve --auto` consente l'avvio di worker e il consumo delle quote. Esegui **una sola istanza** sul server. Dopo la prova in primo piano puoi fermarla con Ctrl+C e usare il LaunchAgent dal clone.
+`mia serve` avvia monitoraggio e dashboard. `mia serve --auto` consente l'avvio di worker e il consumo delle quote. Esegui **una sola istanza** sul server. Dopo la prova in primo piano puoi fermarla con Ctrl+C e usare il LaunchAgent incluso nella CLI installata.
 
 ```bash
-bash scripts/service.sh monitor
-bash scripts/service.sh status
+mia service monitor
+mia service status
 # Solo dopo il collaudo
-bash scripts/service.sh auto
-bash scripts/service.sh stop
+mia service auto
+mia service stop
 ```
 
 Il comando stop scarica il servizio dalla sessione corrente. Per disinstallarlo rimuovi anche `~/Library/LaunchAgents/local.mia.factory.plist` dopo lo stop. Per AO usa `ao service uninstall`. La pausa persistente non interrompe le sessioni già partite. Fermale in AO e revoca i permessi a monte in emergenza. Il servizio non importa token dalla shell. Usa il portachiavi della sessione e verifica `mia sync` dalla dashboard dopo il login. Tieni sotto controllo i log privati in MIA_HOME.

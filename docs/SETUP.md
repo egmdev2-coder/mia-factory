@@ -4,14 +4,14 @@
 
 Usa un account macOS standard dedicato e un volume cifrato. Il percorso assistito è per macOS Apple Silicon in modalità nativa. Installa gli strumenti Apple con `xcode-select --install` e [Homebrew](https://brew.sh/). Segui le istruzioni finali di Homebrew per il PATH. Non lanciare gli script come root.
 
-Dal clone esegui **uno** dei seguenti comandi per computer.
+Installa uv con `brew install uv` se necessario. Segui [l’avvio rapido via uvx](../README.md#avvio-rapido-con-uvx) da una cartella qualsiasi. Fissa lo stesso SHA sui due nodi. I comandi seguenti sono l’alternativa per chi possiede già il clone.
 
 | Nodo | Comando |
 | --- | --- |
 | Server | `bash scripts/setup.sh mia --apply` |
 | Worker | `bash scripts/setup.sh jeeg --apply` |
 
-Lo script controlla Git, installa le CLI mancanti (gh, uv, Claude Code, Codex, agy e AO), rende disponibile Python 3.12 e reinstalla la CLI del clone tramite uv. La prima installazione di AO CLI richiede la [release 0.16.3](https://github.com/OrchestratorInc/agent-orchestrator/releases/tag/v0.16.3). Un AO già presente viene mantenuto. Controlla la compatibilità prima di un aggiornamento. Homebrew e lo script ufficiale agy usano le versioni disponibili al momento. Il setup riproduce ruoli e configurazioni, senza garantire binari identici nel tempo.
+Il setup controlla Git, installa le CLI mancanti (gh, Claude Code, Codex, agy e AO) e reinstalla la CLI MIA con Python 3.12 tramite uv. La CLI resta disponibile anche dopo la pulizia della cache uvx. La prima installazione di AO CLI richiede la [release 0.16.3](https://github.com/OrchestratorInc/agent-orchestrator/releases/tag/v0.16.3). Un AO già presente viene mantenuto. Controlla la compatibilità prima di un aggiornamento. Homebrew e lo script ufficiale agy usano le versioni disponibili al momento. Il setup riproduce ruoli e configurazioni, senza garantire binari identici nel tempo.
 
 Gli installer remoti di [AO](https://docs.orchestrator.inc/installation/) e [Antigravity](https://antigravity.google/docs/getting-started/?tab=cli) vengono scaricati via HTTPS e lanciati solo con `--apply`. Se preferisci ispezionarli, installa le CLI manualmente prima dello script. Conserva uno storico privato delle versioni. Non installare il vecchio pacchetto npm di AO.
 
