@@ -1,5 +1,12 @@
 # Cronologia delle modifiche
 
+## 0.3.1 · Diagnostica e accesso web
+
+- Controlli del nodo durante il setup completo e con `mia doctor --full`.
+- Verifica della sessione grafica, dello stato del daemon AO e della modalità della dashboard.
+- Connettore ngrok opzionale con Google OAuth per un indirizzo autorizzato. [Migrazione da 0.3.0](docs/WEB.md).
+- Aggiornamento manuale della dashboard e intervallo remoto di tre minuti.
+
 ## 0.3.0 · Console e distribuzione
 
 - Installazione interattiva con piano, conferma esplicita, inventario degli strumenti e modalità solo CLI.

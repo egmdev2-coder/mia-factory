@@ -17,7 +17,7 @@ Gli installer remoti di [AO](https://docs.orchestrator.inc/installation/) e [Ant
 
 ```bash
 export PATH="$HOME/.local/bin:$(uv tool dir --bin):$PATH"
-mia doctor
+mia doctor --full
 ao doctor
 ao spawn --help
 ao remote --help
@@ -43,12 +43,12 @@ Per GitHub privilegia un'identità limitata ai soli repository del pilota. Inizi
 ```bash
 gh auth login --hostname github.com --web
 gh auth status
-ao service install
+mia service ao-install
 ao service status
 ao doctor
 ```
 
-Usa un solo daemon per host. Se hai scelto AO Desktop e questo gestisce già il daemon, ometti `ao service install`. Per MIA attiva in macOS l'opzione per impedire lo stop automatico quando alimentato e lo schermo è spento. Mantieni il Mac aperto, ventilato e collegato. Dopo un riavvio controlla login utente, FileVault e servizi. Un LaunchAgent richiede la sessione utente.
+Usa un solo daemon per host. Se hai scelto AO Desktop e questo gestisce già il daemon, ometti `mia service ao-install`. Per MIA attiva in macOS l'opzione per impedire lo stop automatico quando alimentato e lo schermo è spento. Mantieni il Mac aperto, ventilato e collegato. Dopo un riavvio controlla login utente, FileVault e servizi. Un LaunchAgent richiede la sessione utente.
 
 ## 3 · Trasporto MIA → JEEG e telefono
 
@@ -94,7 +94,7 @@ mia sync
 mia serve
 ```
 
-Apri [127.0.0.1:8765](http://127.0.0.1:8765). Da un altro Mac, con accesso SSH privato già configurato, usa `ssh -N -L 8765:127.0.0.1:8765 UTENTE@HOST_MIA` e apri lo stesso indirizzo locale. La dashboard non deve essere esposta in Internet.
+Apri [127.0.0.1:8765](http://127.0.0.1:8765). Da un altro Mac, con accesso SSH privato già configurato, usa `ssh -N -L 8765:127.0.0.1:8765 UTENTE@HOST_MIA` e apri lo stesso indirizzo locale. Per un accesso HTTPS protetto da login Google senza client sul telefono usa la [procedura dedicata](WEB.md). Evita di esporre direttamente la porta 8765. Se hai già avviato `mia service monitor`, ometti `mia serve`.
 
 ## 5 · Collaudo prima dell'autonomia
 

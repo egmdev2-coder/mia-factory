@@ -11,6 +11,12 @@ Da un terminale esegui `uvx --from git+https://github.com/egmdev2-coder/mia-fact
 
 Per un setup ripetibile e non interattivo usa `setup mia --profile minimal --cli-only --apply`. I flag globali precedono il comando. Se la shell non trova `mia`, aggiungi la directory restituita da `uv tool dir --bin` al PATH.
 
+## Verifica del nodo
+
+`mia doctor` conserva la risposta JSON dei percorsi. Il setup completo esegue anche `mia doctor --full`. Questo comando controlla piattaforma, sessione grafica, Homebrew, versioni, build AO, servizio e dashboard sul controller. Dopo un primo errore riprova una sola volta Claude. Per GitHub esegue `gh api user` senza riportare il login, i token o l'output grezzo. I controlli indicano problemi da esaminare, senza attestare le quote dei provider o i permessi sui singoli repository. Un avviso non rende fallita l'installazione. Usa `mia doctor --full --json` per automazioni e verifica i campi `ok`.
+
+`mia service ao-install` controlla la sessione grafica di macOS, mantiene un servizio già pronto e si ferma in caso di stato ambiguo. `mia service monitor` e `mia service auto` verificano anche la modalità restituita dalla dashboard. Per il telefono vedi [Web e mobile](WEB.md).
+
 ## Configurazione in tre passaggi
 
 Sul controller MIA esegui `mia configure` una volta per sezione. Se il controller esegue task in automatico, sospendi prima gli invii con `mia pause`. I task già partiti continuano a lavorare.

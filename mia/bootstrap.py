@@ -7,11 +7,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from importlib.metadata import distribution
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from . import DISTRIBUTION, config as cfg
+from . import DISTRIBUTION, config as cfg, health
 from .tracing import span
 
 AO_VERSION = "0.16.3"
@@ -47,10 +48,13 @@ def install_dependencies():
     cfg.require(os.getuid() != 0, "Esegui il setup senza sudo")
     cfg.require(shutil.which("brew"), "Installa Homebrew da https://brew.sh")
     subprocess.run(["git", "--version"], check=True)
-    for binary, package in (("gh", ["gh"]), ("claude", ["--cask", "claude-code"]),
-                            ("codex", ["--cask", "codex"])):
-        if not shutil.which(binary):
-            subprocess.run(["brew", "install", *package], check=True)
+    missing = [args for tool, args in (("gh", ["gh"]), ("claude", ["--cask", "claude-code"]),
+                                        ("codex", ["--cask", "codex"])) if not shutil.which(tool)]
+    if missing:
+        cfg.require(health.brew_access(), "Controlla proprietario Homebrew e permessi di bin. "
+                    "Installa i client mancanti con il proprietario di Homebrew, senza sudo.")
+    for package in missing:
+        subprocess.run(["brew", "install", *package], check=True)
     with tempfile.TemporaryDirectory() as tmp:
         for name, url, shell, opts in (
             ("agy", "https://antigravity.google/cli/install.sh", "bash", []),
@@ -105,13 +109,24 @@ def setup(node, profile, apply=False, cli_only=False):
     cli = str(bindir / "mia")
     with span("setup.init", node=node):
         subprocess.run([cli, "init", node, "--profile", profile], check=True)
-    subprocess.run([cli, "doctor"], check=True)
+    subprocess.run([cli, "doctor"] + ([] if cli_only else ["--full"]), check=True)
     return {**plan, "mode": "installed", "bin": cli,
             "next": "Controlla PATH, accessi provider e pairing AO. Vedi docs/SETUP.md"}
 
 
 def service(action):
     cfg.require(platform.system() == "Darwin", "Il servizio launchd richiede macOS")
+    if action in ("monitor", "auto", "ao-install"):
+        cfg.require(os.getuid() != 0 and health.gui(),
+                    "Serve la sessione desktop di questo utente. Accedi al Mac e riprova senza sudo.")
+    if action == "ao-install":
+        return health.install_ao()
     if action in ("monitor", "auto"):
         cfg.require(cfg.read()["node"] == "mia", "Solo MIA può avviare il controller")
     subprocess.run(["/bin/bash", str(cfg.ROOT / "service.sh"), action], check=True)
+    if action in ("monitor", "auto"):
+        for _ in range(20):
+            if health.dashboard_mode() == action:
+                return f"MIA {action} · {health.DASHBOARD}"
+            time.sleep(0.5)
+        raise RuntimeError("Dashboard non confermata. Controlla mia service status e la porta 8765.")
