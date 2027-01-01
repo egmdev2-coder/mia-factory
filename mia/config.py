@@ -1,5 +1,6 @@
 """Private per-user inventory. The source checkout is never a state directory."""
 import hashlib
+from .tracing import emit, span
 import json
 import os
 import re
@@ -26,7 +27,14 @@ def put(path, obj):
 
 
 def run(*args, parse=False, timeout=45, env=None):
+    # Subcommands are selected by the controller. Never log argv, output or environment.
+    with span("process", tool=args[0], step=args[1] if args[1] != "-C" else "remote"):
+        return _run(*args, parse=parse, timeout=timeout, env=env)
+
+
+def _run(*args, parse=False, timeout=45, env=None):
     p = subprocess.run(args, text=True, capture_output=True, timeout=timeout, env=env)
+    emit("process.exit", "warning" if p.returncode else "debug", code=p.returncode)
     if p.returncode:
         # Never pass provider output, tokens or issue contents to the dashboard.
         raise RuntimeError(f"{args[0]} {args[1]}: exit {p.returncode}. Verifica accesso e versione.")

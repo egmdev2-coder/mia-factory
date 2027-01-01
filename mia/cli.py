@@ -1,6 +1,9 @@
 import argparse
 import json
 import os
+from contextlib import nullcontext
+from importlib.metadata import version, PackageNotFoundError
+from . import DISTRIBUTION, tracing
 import shutil
 import subprocess
 from contextlib import closing
@@ -10,14 +13,28 @@ from .config import CAT, HOME, bind, init, mcp, read, register, require, target
 
 def parser():
     p = argparse.ArgumentParser(prog="mia", description="Multi agent Intelligence Architecture")
+    try:
+        release = version(DISTRIBUTION)
+    except PackageNotFoundError:
+        release = "source"
+    p.add_argument("--version", action="version", version=f"MIA {release}")
+    p.add_argument("--trace", action="store_true", help="Eventi strutturati anche su stderr")
+    p.add_argument("--no-color", action="store_true", help="Disabilita i colori")
     commands = p.add_subparsers(dest="cmd", required=True)
     def sub(name, help_text):
         return commands.add_parser(name, help=help_text)
-    s = sub("setup", "Prepara il nodo da uvx. Senza --apply mostra solo il piano")
-    s.add_argument("node", choices=["mia", "jeeg"])
+    s = sub("setup", "Setup guidato. Con il nodo esplicito mostra il piano fino a --apply")
+    s.add_argument("node", nargs="?", choices=["mia", "jeeg"])
     s.add_argument("--profile", default="data-platform", choices=CAT["profiles"])
     s.add_argument("--apply", action="store_true", help="Installa e inizializza il nodo")
     s.add_argument("--cli-only", action="store_true", help="Solo CLI persistente e configurazione")
+    sub("configure", "Configurazione interattiva di repository, capacità e modelli")
+    s = sub("logs", "Leggi il registro locale e filtra per trace")
+    s.add_argument("-n", "--limit", type=int, default=30)
+    s.add_argument("-f", "--follow", action="store_true")
+    s.add_argument("--level", choices=tracing.LEVELS, default="debug")
+    s.add_argument("--trace-id")
+    s.add_argument("--json", action="store_true", help="Un evento JSON per riga")
     s = sub("service", "Gestisci il LaunchAgent di MIA su macOS")
     s.add_argument("action", choices=["monitor", "auto", "status", "stop"])
     s = sub("init", "Crea configurazione privata")
@@ -53,6 +70,19 @@ def parser():
 
 
 def execute(a):
+    if a.cmd == "logs":
+        require(1 <= a.limit <= 10000, "Limite da 1 a 10000")
+        for row in tracing.tail(a.limit, a.level, a.trace_id, a.follow):
+            print(json.dumps(row) if a.json else tracing.show(row), flush=True)
+        return
+    if a.cmd == "configure":
+        from .console import configure
+        return configure(a.trace)
+    if a.cmd == "setup" and not a.node:
+        require(not a.apply and not a.cli_only and a.profile == "data-platform",
+                "Con opzioni esplicite indica il nodo mia o jeeg")
+        from .console import wizard
+        return wizard(a.trace)
     if a.cmd == "setup":
         from .bootstrap import setup
         return setup(a.node, a.profile, a.apply, a.cli_only)
@@ -77,7 +107,7 @@ def execute(a):
         return register(c, a.repo.lower(), a.assignee, a.roles)
     if a.cmd == "serve":
         require(a.interval >= 60 and 1024 <= a.port <= 65535, "Intervallo minimo 60s, porta 1024–65535")
-        return web.serve(a.port, a.auto, a.interval)
+        return web.serve(a.port, a.auto, a.interval, a.trace)
     with closing(f.database()) as db:
         if a.cmd == "sync":
             failed = f.sync(db, c)
@@ -103,7 +133,13 @@ def execute(a):
 def main():
     os.umask(0o077)
     try:
-        result = execute(parser().parse_args())
+        a = parser().parse_args()
+        if a.no_color:
+            os.environ["NO_COLOR"] = "1"
+        track = a.cmd in {"sync", "resolve", "pause", "resume", "target", "bind", "service", "serve"} or getattr(a, "apply", False)
+        scope = tracing.operation(a.cmd, a.trace) if track else nullcontext()
+        with scope:
+            result = execute(a)
         if result is not None:
             print(result if isinstance(result, str) else json.dumps(result, indent=2, ensure_ascii=False))
     except subprocess.CalledProcessError as e:
@@ -112,5 +148,5 @@ def main():
         raise SystemExit(f"Timeout {e.cmd[0]}. Prima di riprovare controlla mia status.") from None
     except (ValueError, KeyError, OSError, RuntimeError, f.sqlite3.Error) as e:
         raise SystemExit(f"MIA: {e}") from None
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, EOFError):
         raise SystemExit(130) from None

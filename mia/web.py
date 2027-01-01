@@ -6,12 +6,17 @@ from threading import Thread
 from contextlib import closing
 from . import factory as f
 from .config import ROOT, read
+from .tracing import operation
 
 
 def server(port):
     key = secrets.token_urlsafe(32)
 
     class Handler(BaseHTTPRequestHandler):
+        def log_message(self, fmt, *args):
+            # Do not log request URLs, headers, or dashboard polling noise.
+            pass
+
         def trusted(self):
             return self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}"
 
@@ -45,14 +50,14 @@ def server(port):
                 self.path in ("/pause", "/resume") and self.headers.get("X-MIA") == key
             ):
                 return self.send_error(403)
-            with closing(f.database()) as db:
+            with operation("web." + self.path[1:]), closing(f.database()) as db:
                 f.switch(db, self.path == "/pause")
             self.respond(b"{}")
 
     return ThreadingHTTPServer(("127.0.0.1", port), Handler)
 
 
-def serve(port, auto, interval):
+def serve(port, auto, interval, verbose=False):
     import time
     srv = server(port)
     srv.auto = auto
@@ -61,8 +66,9 @@ def serve(port, auto, interval):
         with closing(f.database()) as db:
             while True:
                 try:
-                    c = read()
-                    (f.tick if auto else f.sync)(db, c)
+                    with operation("cycle", verbose):
+                        c = read()
+                        (f.tick if auto else f.sync)(db, c)
                 except Exception as exc:
                     print("Errore di polling:", type(exc).__name__, flush=True)
                 time.sleep(interval)

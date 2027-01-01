@@ -1,0 +1,136 @@
+name: Package release
+run-name: "${{ inputs.destination || 'verify' }} · ${{ inputs.version || github.sha }}"
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - "pyproject.toml"
+      - "mia/**"
+      - "scripts/**"
+      - "README.md"
+      - "LICENSE"
+  workflow_dispatch:
+    inputs:
+      destination:
+        description: "Destinazione (verify non pubblica)"
+        type: choice
+        options: [verify, testpypi, pypi]
+        default: verify
+        required: true
+      version:
+        description: "Versione esatta di pyproject.toml, senza v"
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: package-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78
+        with:
+          version: "0.13.15"
+          enable-cache: false
+      - name: Validate requested version
+        env:
+          REQUESTED: ${{ inputs.version }}
+        run: |
+          python - <<'PY'
+          import os, tomllib
+          meta = tomllib.load(open("pyproject.toml", "rb"))["project"]
+          if meta["name"] != "mia-jeeg" or (os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch"
+              and meta["version"] != os.environ["REQUESTED"]):
+              raise SystemExit("Package name or version mismatch")
+          print(meta["name"], meta["version"])
+          PY
+      - name: Build, audit and install from an isolated local index
+        run: |
+          set -eo pipefail
+          bash scripts/check.sh
+          uv build --no-sources --out-dir dist
+          bash scripts/test-index.sh dist
+          uvx twine check --strict dist/*.whl dist/*.tar.gz
+          sha256sum dist/*.whl dist/*.tar.gz | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Check public project name (informational)
+        run: |
+          result=$(curl --silent --show-error --max-time 12 --output /dev/null --write-out '%{http_code}' https://pypi.org/pypi/mia-jeeg/json || true)
+          echo "PyPI mia-jeeg metadata HTTP $result (404 does not guarantee availability)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: python-dist
+          path: |
+            dist/*.tar.gz
+            dist/*.whl
+          if-no-files-found: error
+          retention-days: 7
+
+  guard:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      github.repository == 'egmdev2-coder/mia-factory'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Require green main CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$base/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          gh api "$base/actions/workflows/checks.yml/runs?event=push&head_sha=$GITHUB_SHA&branch=main" |
+            jq -e '.workflow_runs[0].conclusion == "success"'
+      - name: Require reviewers and a single main branch rule
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEST: ${{ inputs.destination == 'testpypi' && 'testpypi' || 'pypi' }}
+        run: |
+          set -euo pipefail
+          base="repos/$GITHUB_REPOSITORY"
+          echo "Checking Settings → Environments → $DEST (docs/PUBLISH.md)"
+          gh api "$base/environments/$DEST" |
+            jq -e 'any(.protection_rules[]; .type == "required_reviewers" and (.reviewers | length) > 0) and .deployment_branch_policy.custom_branch_policies == true'
+          gh api "$base/environments/$DEST/deployment-branch-policies" |
+            jq -e '.total_count == 1 and .branch_policies[0].name == "main" and (.branch_policies[0].type // "branch") == "branch"'
+
+  publish:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      github.repository == 'egmdev2-coder/mia-factory' &&
+      (inputs.destination == 'pypi' || inputs.destination == 'testpypi')
+    needs: [build, guard]
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment: ${{ inputs.destination }}
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: python-dist
+          path: dist/
+      - name: Publish to TestPyPI via OIDC
+        if: inputs.destination == 'testpypi'
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086
+        with:
+          repository-url: https://test.pypi.org/legacy/
+      - name: Publish to PyPI via OIDC
+        if: inputs.destination == 'pypi'
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086
